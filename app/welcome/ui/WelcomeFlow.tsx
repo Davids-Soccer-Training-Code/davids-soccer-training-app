@@ -2,7 +2,7 @@
 
 import { SessionProvider, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MIN_PASSWORD_LENGTH, newPasswordProblem, type WelcomeStep } from "@/lib/loginRules";
 import { DOMINANT_FEET } from "@/lib/welcomeRules";
@@ -62,30 +62,47 @@ export function WelcomeFlow(props: Props) {
 }
 
 function Flow({ firstName, initialStep, players, home }: Props) {
-  const { update } = useSession();
+  const { status, update } = useSession();
   const router = useRouter();
   const [step, setStep] = useState<WelcomeStep>(initialStep);
   const [finishError, setFinishError] = useState<string | null>(null);
+
+  // update() changes identity as the session loads; keep it in a ref so
+  // finish() stays stable and the refresh runs once.
+  const updateRef = useRef(update);
+  useEffect(() => {
+    updateRef.current = update;
+  });
+  const ran = useRef(false);
 
   // The session cookie still says "must finish setup" until it is refreshed;
   // update() re-reads app_logins in the jwt callback.
   const finish = useCallback(async () => {
     setFinishError(null);
-    const session = await update().catch(() => null);
+    const session = await updateRef.current().catch(() => null);
     if (!session?.user) {
       setFinishError("Your account is ready, but your login could not be refreshed. Reload this page.");
       return;
     }
     router.replace(home);
     router.refresh();
-  }, [update, router, home]);
+  }, [router, home]);
 
   useEffect(() => {
-    // Syncs with the external next-auth session; the state update in finish()
-    // happens only after the awaited update(), so no synchronous cascade.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (step === "done") void finish();
-  }, [step, finish]);
+    if (step === "done" && status !== "loading" && !ran.current) {
+      ran.current = true;
+      // Syncs with the external next-auth session; finish() sets state only
+      // after the awaited update(), so there is no synchronous cascade.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void finish();
+    }
+  }, [step, status, finish]);
+
+  function retry() {
+    setFinishError(null);
+    ran.current = true;
+    void finish();
+  }
 
   const subtitle =
     step === "password"
@@ -105,7 +122,14 @@ function Flow({ firstName, initialStep, players, home }: Props) {
 
       {step === "password" && <PasswordStep onDone={setStep} />}
       {step === "players" && <PlayersStep players={players} onDone={() => setStep("done")} />}
-      {step === "done" && finishError && <div className={ERROR}>{finishError}</div>}
+      {step === "done" && finishError && (
+        <div className="space-y-3">
+          <div className={ERROR}>{finishError}</div>
+          <button type="button" onClick={retry} className={BUTTON}>
+            Try again
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { markSetupFinished } from "@/lib/loginStore";
+import { loadLiveLogin, markSetupFinished } from "@/lib/loginStore";
+import { welcomeStep } from "@/lib/loginRules";
 import { getViewerFromRequest } from "@/lib/viewer";
 import { cleanWelcomePlayer, type WelcomePlayerInput } from "@/lib/welcomeRules";
 
@@ -17,6 +18,15 @@ export async function POST(req: NextRequest) {
   if (viewer.kind !== "parent") {
     return json({ error: "Only parents add player details." }, 403);
   }
+
+  // Only the "players" step may write: a parent still on the temp password
+  // must not skip the password change, and a finished parent must not
+  // overwrite their details here.
+  const live = await loadLiveLogin(viewer.loginId);
+  if (!live) return json({ error: "Please sign in again." }, 401);
+  const step = welcomeStep(live);
+  if (step === "done") return json({ error: "Your account is already set up." }, 409);
+  if (step !== "players") return json({ error: "Set your password first." }, 409);
 
   const body = (await req.json().catch(() => null)) as { players?: unknown } | null;
   if (!body || !Array.isArray(body.players)) {
