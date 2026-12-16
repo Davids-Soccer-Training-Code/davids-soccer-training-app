@@ -26,40 +26,62 @@ link. Staff log in through `crm_staff`.
 
 ## 1. Login
 
-### Parent auth columns on `crm_parents` (additive)
+### The switch and the credentials
 
-| Column | Type | Meaning |
-|---|---|---|
-| `app_enabled` | `BOOLEAN NOT NULL DEFAULT false` | The "app profile" switch. Login is refused when false. |
-| `password_hash` | `TEXT` | bcrypt hash. Holds the temp password until the parent replaces it. |
-| `must_finish_setup` | `BOOLEAN NOT NULL DEFAULT false` | True after an invite/reset; cleared when setup is completed. |
-| `temp_password_expires_at` | `TIMESTAMPTZ` | Temp password stops working after this (7 days). NULL once the parent sets their own. |
-| `app_invited_at` | `TIMESTAMPTZ` | Last time the button sent an invite. |
-| `last_login_at` | `TIMESTAMPTZ` | Set on every successful login. Answers "is anyone using this?" in future. |
+`crm_parents` gets one new column, `app_enabled BOOLEAN NOT NULL DEFAULT false`:
+the "app profile" switch. Login is refused when it is false.
 
-### Staff auth columns on `crm_staff` (additive)
+Password data does **not** go on `crm_parents` or `crm_staff`. The CRM reads
+`crm_parents` with `SELECT *` in five places (`/api/parents`,
+`/api/parents/[id]`, `/api/dashboard`) and sends the rows to the browser, so a
+hash stored there would leak into CRM pages. Credentials live in their own
+table instead:
 
-`password_hash TEXT`, `last_login_at TIMESTAMPTZ`. Every staff member with a
-password is an admin in the app. Owner-only sections keep today's owner-code
-gate (`OWNER_CODE`, `/admin/unlock`) unchanged.
+```sql
+CREATE TABLE app_logins (
+  id                        SERIAL PRIMARY KEY,
+  crm_parent_id             INTEGER UNIQUE REFERENCES crm_parents(id) ON DELETE CASCADE,
+  crm_staff_id              INTEGER UNIQUE REFERENCES crm_staff(id)   ON DELETE CASCADE,
+  password_hash             TEXT NOT NULL,
+  must_finish_setup         BOOLEAN NOT NULL DEFAULT true,
+  temp_password_expires_at  TIMESTAMPTZ,
+  invited_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_login_at             TIMESTAMPTZ,
+  created_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((crm_parent_id IS NULL) <> (crm_staff_id IS NULL))
+);
+```
 
-Staff passwords are set from the CRM staff page with the same temp-password
-flow (button → email), minus the kid-details step.
+- `must_finish_setup` is true after an invite or reset and cleared when setup
+  is completed.
+- The temp password stops working after `temp_password_expires_at` (7 days);
+  it is NULL once the parent sets their own.
+- `last_login_at` answers "is anyone using this?" in future.
+
+A parent can log in when `crm_parents.app_enabled` is true **and** an
+`app_logins` row exists. A staff member can log in when an `app_logins` row
+with their `crm_staff_id` exists; every such staff member is an admin in the
+app. Owner-only sections keep today's owner-code gate (`OWNER_CODE`,
+`/admin/unlock`) unchanged. Staff passwords are set from the CRM staff page
+with the same temp-password flow (button, then email), minus the kid-details
+step. Turning a staff login off deletes their `app_logins` row.
 
 ### Login flow (training app, NextAuth credentials)
 
 1. Identifier is email or phone, as today. Phone matching reuses
    `normalizePhoneForLookup`.
-2. Check `crm_staff` first (email or phone, `password_hash IS NOT NULL`). On a
+2. Check `crm_staff` first (email or phone, with an `app_logins` row). On a
    match, the token is `{ kind: "staff", staffId, isAdmin: true }`.
 3. Otherwise check `crm_parents` where `app_enabled = true`. If two CRM parents
    share an email or phone, the one with `app_enabled` wins; if more than one is
-   enabled, login is refused with "Contact Coach David" (never guess).
-4. Reject if `temp_password_expires_at` is in the past and
+   enabled, login is refused with "Contact Coach David" (never guess). The
+   password is checked against that parent's `app_logins.password_hash`.
+4. Reject if `app_logins.temp_password_expires_at` is in the past and
    `must_finish_setup` is still true (expired invite). Message: "This temporary
    password has expired. Ask Coach David to resend it."
 5. Parent token is `{ kind: "parent", crmParentId, mustFinishSetup }`.
-6. Write `last_login_at`.
+6. Write `app_logins.last_login_at`.
 
 `session.user` exposes `kind`, the CRM id, `isAdmin` and
 `mustFinishSetup`. `token.sub` is no longer used as an id.
@@ -101,20 +123,23 @@ On the CRM contact page (`app/contacts/[id]/page.tsx`), an **App access** box:
 - `app_enabled = true` → shows "Active · last login {date | never}", plus
   **Resend / reset password** and **Turn off app access**.
 
-`POST /api/parents/[id]/app-access` in the CRM, cookie-authenticated like the
+`POST /api/app-access/parent/[id]` in the CRM (staff use
+`/api/app-access/staff/[id]`), cookie-authenticated like the
 CRM's other routes:
 
 1. Generate a 10-character temp password from an unambiguous alphabet (no
    0/O/1/l/I) with `crypto.randomInt`.
 2. bcrypt-hash it (add `bcryptjs` to the CRM, cost 10 to match the app).
-3. `UPDATE crm_parents SET app_enabled = true, password_hash, must_finish_setup = true, temp_password_expires_at = now() + 7 days, app_invited_at = now()`.
+3. In one transaction: `UPDATE crm_parents SET app_enabled = true`, and upsert
+   the `app_logins` row with the new hash, `must_finish_setup = true`,
+   `temp_password_expires_at = now() + 7 days`, `invited_at = now()`.
 4. Send the email through the CRM's existing `lib/email.ts` `sendEmail`.
 5. If the email fails, the row is still updated and the response returns
    `emailSent: false` with the error, and the temp password is shown once in
    the CRM so you can text it yourself. It is never stored in plain text.
 
-`DELETE` on the same route sets `app_enabled = false` (keeps the hash, so
-turning it back on and resending works).
+`DELETE` on the same route sets `app_enabled = false` and keeps the
+`app_logins` row, so turning access back on is the same as resending.
 
 The email:
 
@@ -132,9 +157,9 @@ The email:
 `APP_URL` is a new CRM env var (`TRAINING_APP_URL`).
 
 Writing `crm_parents` from the CRM keeps to the existing rule: the CRM owns
-`crm_*` writes. The training app only writes the auth columns it is
-responsible for at login time (`password_hash` on set-password,
-`must_finish_setup`, `temp_password_expires_at`, `last_login_at`).
+`crm_*` writes. Both apps write `app_logins`: the CRM when it
+invites or resets, the training app when a parent sets their password,
+finishes setup or logs in.
 
 ## 3. Kid data
 
