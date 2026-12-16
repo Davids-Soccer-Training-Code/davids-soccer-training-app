@@ -110,7 +110,7 @@ export const LOGIN_ERRORS: Record<LoginErrorCode, string> = {
 // next-auth puts the thrown error's message in ?error=.
 export function loginErrorMessage(code: string | null): string | null {
   if (!code) return null;
-  return code in LOGIN_ERRORS
+  return Object.prototype.hasOwnProperty.call(LOGIN_ERRORS, code)
     ? LOGIN_ERRORS[code as LoginErrorCode]
     : LOGIN_ERRORS.CredentialsSignin;
 }

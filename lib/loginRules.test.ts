@@ -109,4 +109,13 @@ test("loginErrorMessage maps codes, unknown codes read as bad credentials", () =
   assert.equal(loginErrorMessage("Ambiguous"), "More than one account uses this email or phone. Contact Coach David.");
   assert.equal(loginErrorMessage("CredentialsSignin"), "Invalid email/phone or password.");
   assert.equal(loginErrorMessage("Whatever"), "Invalid email/phone or password.");
+  assert.equal(loginErrorMessage("constructor"), "Invalid email/phone or password.");
+  assert.equal(loginErrorMessage("__proto__"), "Invalid email/phone or password.");
+});
+
+test("decideLogin: two candidates with no password match stay CredentialsSignin, no ambiguity leak", () => {
+  assert.deepEqual(
+    decideLogin([candidate(), candidate({ kind: "staff", loginId: 2, ownerId: 4 })], [false, false], NOW),
+    { ok: false, error: "CredentialsSignin" }
+  );
 });
