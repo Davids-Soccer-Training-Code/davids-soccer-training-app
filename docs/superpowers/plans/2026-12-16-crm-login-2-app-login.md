@@ -2208,3 +2208,18 @@ Expected: `down: logins left 0, contact 105 app_enabled false`. Record the resul
 - `app/players/ui/ParentAccountSettings.tsx`: drop the email/phone form (the API now refuses it) and show the CRM values read-only.
 - Kid birthdays: display `coalesce(crm_players.birthday, player_details.birthdate)`. `/welcome` writes `player_details.birthdate` only when the CRM has none.
 - Contacts #105 and #130 share an email or phone with a staff member. Logins by those identifiers are refused as ambiguous. At cutover, give David a staff login only, and fix #130 in the CRM before inviting that family.
+
+## Outcome (2026-12-16)
+
+Built on `crm-cutover` (local, unpushed): `2f19fc8..d5ce279`. All six tasks passed review. The final review verdict was "Ready to merge (with plan 3)".
+
+What changed versus the tasks above:
+- next-auth `pages.error = "/login"`, so Ambiguous/Expired land on the login form.
+- `/welcome` shows "App access is off" with a sign-out button when the login is gone. Before, it looped against `/login` while the cookie was still fresh.
+- Sessions store `authTime` and are revoked when `app_logins.invited_at` is later. A CRM resend or re-enable therefore ends older sessions.
+- Every server-rendered `app/admin` page calls `requireStaffPage()`.
+- The reset confirm claims attempts atomically and re-checks the parent's current email. Reset requests are capped at 3 per hour per parent.
+
+Cutover checks this adds:
+- Read-only: no `app_enabled` parent may share staff #4's email or phone. Contact #105 does share the email, so leave #105 off, or change its email, before inviting David as staff.
+- Send the staff invites within 7 days before the deploy.
