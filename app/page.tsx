@@ -37,14 +37,8 @@ export default async function Home() {
           <div className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm">
             <h3 className="text-lg font-semibold text-gray-900">New parent?</h3>
             <p className="mt-2 text-sm text-gray-600">
-              Create your account with email, phone number, and password. Then access your player portal.
+              Coach David sets up your app account and emails you a temporary password.
             </p>
-            <Link
-              href="/signup?callbackUrl=%2Fplayers"
-              className="mt-4 inline-flex rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
-            >
-              Create account
-            </Link>
           </div>
 
           <div className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm">

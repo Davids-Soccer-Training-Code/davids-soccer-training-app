@@ -4,6 +4,8 @@ import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { MIN_PASSWORD_LENGTH, loginErrorMessage } from "@/lib/loginRules";
+
 type Props = {
   callbackUrl?: string;
 };
@@ -87,8 +89,8 @@ export function LoginForm({ callbackUrl = "/players" }: Props) {
       setResetError("Enter the 6-digit code.");
       return;
     }
-    if (resetPassword.length < 6) {
-      setResetError("Password must be at least 6 characters.");
+    if (resetPassword.length < MIN_PASSWORD_LENGTH) {
+      setResetError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     if (resetPassword !== resetConfirmPassword) {
@@ -161,7 +163,7 @@ export function LoginForm({ callbackUrl = "/players" }: Props) {
                 : "border-red-200 bg-red-50 text-red-800",
             ].join(" ")}
           >
-            {localSuccess ?? localError ?? "Invalid email/phone or password."}
+            {localSuccess ?? localError ?? loginErrorMessage(error)}
           </div>
         )}
 

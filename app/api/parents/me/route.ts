@@ -1,163 +1,68 @@
-import { getServerSession } from "next-auth";
 import bcrypt from "bcryptjs";
+import { NextRequest } from "next/server";
 
-import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
-import { normalizePhoneForLookup, normalizePhoneForStorage } from "@/lib/phone";
-
-type ParentRow = {
-  id: string;
-  email: string | null;
-  phone: string | null;
-  password_hash: string;
-};
+import { newPasswordProblem } from "@/lib/loginRules";
+import { loadLiveLogin } from "@/lib/loginStore";
+import { getViewerFromRequest } from "@/lib/viewer";
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+  return Response.json(body, { status });
 }
 
-export async function GET() {
-  const session = await getServerSession(authOptions);
-  const parentId = session?.user?.id;
-  if (!parentId) return json({ error: "Unauthorized" }, 401);
+export async function GET(req: NextRequest) {
+  const viewer = await getViewerFromRequest(req);
+  if (!viewer) return json({ error: "Unauthorized" }, 401);
 
-  const rows = (await sql`
-    SELECT id, email, phone, password_hash
-    FROM parents
-    WHERE id = ${parentId}
-    LIMIT 1
-  `) as unknown as ParentRow[];
+  const rows = (viewer.kind === "parent"
+    ? await sql`SELECT email, phone FROM crm_parents WHERE id = ${viewer.crmParentId}`
+    : await sql`SELECT email, phone FROM crm_staff WHERE id = ${viewer.staffId}`) as unknown as Array<{
+    email: string | null;
+    phone: string | null;
+  }>;
+  const row = rows[0];
+  if (!row) return json({ error: "Account not found" }, 404);
 
-  const parent = rows[0];
-  if (!parent) return json({ error: "Parent not found" }, 404);
-
-  return json({ email: parent.email, phone: parent.phone });
+  return json({ email: row.email, phone: row.phone });
 }
 
-export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
-  const parentId = session?.user?.id;
-  if (!parentId) return json({ error: "Unauthorized" }, 401);
-
-  const body = (await req.json().catch(() => null)) as {
-    email?: string | null;
-    phone?: string | null;
-  } | null;
-  if (!body) return json({ error: "Invalid JSON body" }, 400);
-
-  const rows = (await sql`
-    SELECT id, email, phone, password_hash
-    FROM parents
-    WHERE id = ${parentId}
-    LIMIT 1
-  `) as unknown as ParentRow[];
-  const parent = rows[0];
-  if (!parent) return json({ error: "Parent not found" }, 404);
-
-  const nextEmail =
-    body.email === undefined ? parent.email : body.email ?? null;
-  const nextPhone =
-    body.phone === undefined ? parent.phone : body.phone ?? null;
-
-  const cleanedEmail =
-    nextEmail === null ? null : String(nextEmail).trim() || null;
-  const cleanedPhone =
-    nextPhone === null ? null : normalizePhoneForStorage(nextPhone);
-
-  if (!cleanedEmail && !cleanedPhone) {
-    return json({ error: "Email or phone is required." }, 400);
-  }
-
-  if (
-    cleanedEmail &&
-    (parent.email === null ||
-      cleanedEmail.toLowerCase() !== parent.email.toLowerCase())
-  ) {
-    const existing = (await sql`
-      SELECT id
-      FROM parents
-      WHERE lower(email) = lower(${cleanedEmail}) AND id <> ${parentId}
-      LIMIT 1
-    `) as unknown as { id: string }[];
-    if (existing[0]) {
-      return json({ error: "That email is already in use." }, 409);
-    }
-  }
-
-  const currentPhoneLookup = normalizePhoneForLookup(parent.phone);
-  const nextPhoneLookup = normalizePhoneForLookup(cleanedPhone);
-
-  if (cleanedPhone && nextPhoneLookup?.length !== 10) {
-    return json({ error: "Please enter a 10-digit phone number." }, 400);
-  }
-
-  if (nextPhoneLookup && nextPhoneLookup !== currentPhoneLookup) {
-    const existing = (await sql`
-      SELECT id
-      FROM parents
-      WHERE (
-          regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${nextPhoneLookup}
-          OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${nextPhoneLookup}
-        )
-        AND id <> ${parentId}
-      ORDER BY created_at ASC
-      LIMIT 1
-    `) as unknown as { id: string }[];
-    if (existing[0]) {
-      return json({ error: "That phone number is already in use." }, 409);
-    }
-  }
-
-  const updated = (await sql`
-    UPDATE parents
-    SET email = ${cleanedEmail}, phone = ${cleanedPhone}
-    WHERE id = ${parentId}
-    RETURNING email, phone
-  `) as unknown as { email: string | null; phone: string | null }[];
-
-  return json({
-    email: updated[0]?.email ?? null,
-    phone: updated[0]?.phone ?? null,
-  });
+// Email and phone live in Coach David's CRM; the app no longer edits them.
+export async function PATCH() {
+  return json(
+    { error: "Your email and phone come from Coach David's records. Text Coach David to change them." },
+    403
+  );
 }
 
-export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  const parentId = session?.user?.id;
-  if (!parentId) return json({ error: "Unauthorized" }, 401);
+export async function POST(req: NextRequest) {
+  const viewer = await getViewerFromRequest(req);
+  if (!viewer) return json({ error: "Unauthorized" }, 401);
 
-  const body = (await req.json().catch(() => null)) as {
-    oldPassword?: string;
-    newPassword?: string;
-  } | null;
+  const body = (await req.json().catch(() => null)) as
+    | { oldPassword?: string; newPassword?: string }
+    | null;
   if (!body) return json({ error: "Invalid JSON body" }, 400);
 
   const oldPassword = String(body.oldPassword ?? "");
   const newPassword = String(body.newPassword ?? "");
-
   if (!oldPassword) return json({ error: "Old password is required." }, 400);
-  if (!newPassword) return json({ error: "New password is required." }, 400);
-  if (newPassword.length < 8) {
-    return json({ error: "New password must be at least 8 characters." }, 400);
+
+  const problem = newPasswordProblem(newPassword, newPassword);
+  if (problem) return json({ error: problem }, 400);
+
+  const live = await loadLiveLogin(viewer.loginId);
+  if (!live) return json({ error: "Unauthorized" }, 401);
+
+  if (!(await bcrypt.compare(oldPassword, live.passwordHash))) {
+    return json({ error: "Old password is incorrect." }, 401);
   }
 
-  const rows = (await sql`
-    SELECT id, email, phone, password_hash
-    FROM parents
-    WHERE id = ${parentId}
-    LIMIT 1
-  `) as unknown as ParentRow[];
-  const parent = rows[0];
-  if (!parent) return json({ error: "Parent not found" }, 404);
-
-  const ok = await bcrypt.compare(oldPassword, parent.password_hash);
-  if (!ok) return json({ error: "Old password is incorrect." }, 401);
-
   const nextHash = await bcrypt.hash(newPassword, 10);
-  await sql`UPDATE parents SET password_hash = ${nextHash} WHERE id = ${parentId}`;
+  await sql`
+    UPDATE app_logins
+    SET password_hash = ${nextHash}, temp_password_expires_at = NULL, updated_at = now()
+    WHERE id = ${viewer.loginId}
+  `;
 
   return json({ ok: true });
 }

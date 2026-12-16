@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
-import Link from "next/link";
 
 import { LoginForm } from "@/app/ui/LoginForm";
 import { PublicSiteHeader } from "@/app/ui/PublicSiteHeader";
@@ -40,16 +39,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </section>
 
           <section className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm">
-            <h3 className="text-xl font-semibold text-gray-900">Need an account?</h3>
+            <h3 className="text-xl font-semibold text-gray-900">New to the app?</h3>
             <p className="mt-2 text-sm text-gray-600">
-              Create a parent account to access your player portal and complete group session signup and checkout.
+              Coach David turns on app access for each family. When he does, you&apos;ll get an
+              email with a temporary password to sign in here.
             </p>
-            <Link
-              href={`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`}
-              className="mt-4 inline-flex rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
-            >
-              Create account
-            </Link>
 
             <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
               <p className="text-sm font-semibold text-emerald-800">What you can do after login</p>

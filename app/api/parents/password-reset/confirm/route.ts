@@ -2,19 +2,17 @@ import bcrypt from "bcryptjs";
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
+import { MIN_PASSWORD_LENGTH, normalizeEmail } from "@/lib/loginRules";
 
 type ResetCodeRow = {
   id: string;
-  parent_id: string;
+  crm_parent_id: number;
   code_hash: string;
   attempt_count: number;
 };
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+  return Response.json(body, { status });
 }
 
 function isValidEmail(input: string) {
@@ -23,14 +21,10 @@ function isValidEmail(input: string) {
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as
-    | {
-        email?: string;
-        code?: string;
-        password?: string;
-      }
+    | { email?: string; code?: string; password?: string }
     | null;
 
-  const email = String(body?.email ?? "").trim().toLowerCase();
+  const email = normalizeEmail(body?.email);
   const code = String(body?.code ?? "").replace(/\D/g, "");
   const password = String(body?.password ?? "");
 
@@ -40,14 +34,16 @@ export async function POST(req: NextRequest) {
   if (!/^\d{6}$/.test(code)) {
     return json({ error: "Enter the 6-digit reset code." }, 400);
   }
-  if (password.length < 6) {
-    return json({ error: "Password must be at least 6 characters." }, 400);
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` }, 400);
   }
 
+  // Codes from the old parents-table reset have no crm_parent_id and are ignored.
   const resetRows = (await sql`
-    SELECT id, parent_id, code_hash, attempt_count
+    SELECT id, crm_parent_id, code_hash, attempt_count
     FROM parent_password_reset_codes
-    WHERE lower(email) = lower(${email})
+    WHERE lower(email) = ${email}
+      AND crm_parent_id IS NOT NULL
       AND used_at IS NULL
       AND expires_at > CURRENT_TIMESTAMP
     ORDER BY created_at DESC
@@ -61,15 +57,12 @@ export async function POST(req: NextRequest) {
 
   if (reset.attempt_count >= 5) {
     await sql`
-      UPDATE parent_password_reset_codes
-      SET used_at = CURRENT_TIMESTAMP
-      WHERE id = ${reset.id}
+      UPDATE parent_password_reset_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ${reset.id}
     `;
     return json({ error: "Too many incorrect attempts. Request a new code." }, 429);
   }
 
-  const codeMatches = await bcrypt.compare(code, reset.code_hash);
-  if (!codeMatches) {
+  if (!(await bcrypt.compare(code, reset.code_hash))) {
     await sql`
       UPDATE parent_password_reset_codes
       SET attempt_count = attempt_count + 1
@@ -79,18 +72,26 @@ export async function POST(req: NextRequest) {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-
-  await sql`
-    UPDATE parents
+  const updated = (await sql`
+    UPDATE app_logins l
     SET password_hash = ${passwordHash},
-        updated_at = CURRENT_TIMESTAMP
-    WHERE id = ${reset.parent_id}
-  `;
+        temp_password_expires_at = NULL,
+        updated_at = now()
+    FROM crm_parents p
+    WHERE l.crm_parent_id = p.id
+      AND p.id = ${reset.crm_parent_id}
+      AND p.app_enabled = true
+    RETURNING l.id
+  `) as unknown as Array<{ id: number }>;
+
+  if (updated.length === 0) {
+    return json({ error: "This account no longer has app access. Contact Coach David." }, 400);
+  }
 
   await sql`
     UPDATE parent_password_reset_codes
     SET used_at = CURRENT_TIMESTAMP
-    WHERE parent_id = ${reset.parent_id}
+    WHERE crm_parent_id = ${reset.crm_parent_id}
       AND used_at IS NULL
   `;
 

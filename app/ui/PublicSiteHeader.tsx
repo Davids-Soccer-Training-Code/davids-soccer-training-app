@@ -44,12 +44,6 @@ export function PublicSiteHeader({ callbackUrl = "/players" }: Props) {
             >
               Log in
             </Link>
-            <Link
-              href={`/signup?callbackUrl=${encodedCallback}`}
-              className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50"
-            >
-              Sign up
-            </Link>
           </div>
         </div>
       </div>
