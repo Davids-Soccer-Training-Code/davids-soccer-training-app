@@ -1200,3 +1200,29 @@ These get their own documents, because each is large and they ship together at c
 - Admin: `app/admin/player/[playerId]/**`, `app/admin/players`, `app/admin/coach/add-{goal,report,tests}`, `app/admin/challenges`, `app/admin/video-reports`, `app/admin/ui/AdminVideos.tsx`, `app/api/admin/players/[playerId]/**` (live routes only), `app/api/admin/{challenges,videos,video-reports}`.
 - Booking and group sessions that look up app parents: `app/book`, `app/admin/booking-requests`, `app/group-sessions/[id]`, `app/api/group-sessions/checkout`, `app/r/[token]`.
 - Cutover checklist: staff passwords set via the CRM, preview deploy login as staff, rotate `AUTH_SECRET`, deploy plans 2 + 3 together.
+
+## Carry-forward from the plan 1 final review (2026-12-16)
+
+Plans 2 and 3 must absorb these. None blocks deploying plan 1.
+
+**Before plan 3 writes any `crm_player_id` row**
+- Change the training-history foreign keys from `ON DELETE CASCADE` to `ON DELETE SET NULL` (or RESTRICT). With CASCADE, deleting a contact in the CRM (`crm_parents` → `crm_players` cascade) would wipe that kid's tests, reports, goals, videos and chats. The columns are empty today, so this is free now.
+
+**Cutover checklist (plans 2 + 3 ship together)**
+- Keep `TRAINING_APP_URL` unset in the CRM's production env until cutover. The POST refuses without it, so the button can't send invites whose login doesn't work yet.
+- Send staff invites within 7 days before the cutover deploy (temp passwords expire after 7 days).
+- Re-copy the archive right before cutover: the live app keeps writing to `public.parents` / `public.players` until then. Add a `--refresh` mode to `scripts/archive-legacy-identity.mjs` that drops and re-copies in one transaction, because a plain re-run reports DIFF and exits.
+
+**Plan 2 (login)**
+- Match identities with `lower(trim(email))` and the CRM's last-10-digits phone rule. Use one shared expression; the app's `normalizePhoneForLookup` differs today.
+- Expiry rule: reject when `must_finish_setup AND temp_password_expires_at < now()`. On set-password, set `temp_password_expires_at = NULL` and `updated_at = now()`. Every `app_logins` writer sets `updated_at` (there is no trigger).
+- Revocation must end live sessions: re-check `crm_parents.app_enabled` and the `app_logins` row per request (or on a short TTL), not only at sign-in.
+- A parent and a staff member can still share an email or phone if the CRM record is edited after access is granted. Login must refuse an ambiguous match with "Contact Coach David", not guess.
+
+**Plan 3 (data)**
+- Switch `ON CONFLICT` arbiters to the new `(challenge_id, crm_player_id)`, `(crm_player_id, video_id)` and `(crm_player_id)` unique indexes.
+- Count sessions through the `crm_session_attendees` view (migration 0055), not only the junction tables. Otherwise first sessions booked straight into the CRM are undercounted.
+- `player_details`: pick one notes column (`notes` is written by the coach roster; `long_term_development_notes` came from `players`). Treat `age` / `team` as CRM-owned.
+- `player_details.crm_player_id` has no FK to `crm_players`; add one.
+- The CRM reads app tables by the old ids: `app/api/logic/route.ts` (players, player_tests, player_profiles), `app/api/email-blast/route.ts` (parents), `app/api/cron/send-reminders/route.ts` (players). Plan 3 needs CRM-side changes for these.
+- Cleanup phase: drop `legacy.parents.password_hash` once it is no longer needed.
