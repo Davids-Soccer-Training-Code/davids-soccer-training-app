@@ -1186,12 +1186,7 @@ Expected: `# pass 7`. Plan 1 is done. Deploy the CRM branch only after `TRAINING
 
 These get their own documents, because each is large and they ship together at cutover. The shape below is fixed so plan 1's names hold.
 
-**Plan 2: app login** (training app)
-- `lib/auth.ts`: staff-then-parent authorize against `crm_staff` / `crm_parents` + `app_logins`; refuse ambiguous matches and expired temp passwords; JWT `{ kind, staffId | crmParentId, isAdmin, mustFinishSetup }`; write `last_login_at`. Pure matching rules in `lib/loginRules.ts` with `node --test` tests.
-- `types/next-auth.d.ts`, `lib/adminAuth.ts`, `lib/assertOwnsPlayer.ts` (CRM-id ownership), `middleware.ts` (forced `/welcome` redirect, admin = staff).
-- `/welcome` (set password, then kid details into `player_details`) and its APIs.
-- `/api/parents/me` and password reset (`app/api/parents/password-reset/*`) on `crm_parents` + `app_logins`.
-- Delete `/signup`, `/setup/[token]`, `/api/parents/signup`, `/api/parents/setup/[token]`, `/api/admin/parents*`, `/admin/parent/*`, `/admin/aprent/*`, `app/ui/SignupForm.tsx`, and the signup links in `app/page.tsx`, `app/ui/PublicSiteHeader.tsx`, `app/login/page.tsx`.
+**Plan 2: app login**: written as `docs/superpowers/plans/2026-12-16-crm-login-2-app-login.md`. It moved `lib/assertOwnsPlayer.ts` and the admin parent pages and APIs into plan 3; see that document's "Notes for plan 3".
 
 **Plan 3: app data** (training app, ~120 files)
 - Shared: `lib/playerIdentity.ts` (load a CRM player + `player_details` + parent), per-kid session counts from `crm_session_players` / `crm_first_session_players`, used by `lib/playerRankData.ts`, `lib/getPlayerRank.ts`, `lib/computePlayerProfile.ts`, `lib/chat-context.ts`, `lib/openai-chat.ts`, `lib/coachReminders.ts`, `lib/playerPrintSheet.ts`, `lib/scoreCard.ts`, `lib/crmMatch.ts`, `lib/groupSessions.ts`, `lib/adminSms.ts`.
@@ -1199,6 +1194,7 @@ These get their own documents, because each is large and they ship together at c
 - Parent APIs: `app/api/players/[playerId]/**` (24 routes), `app/api/signed-documents`, `app/private-training-waiver/*`, `app/api/cron/birthday-text`.
 - Admin: `app/admin/player/[playerId]/**`, `app/admin/players`, `app/admin/coach/add-{goal,report,tests}`, `app/admin/challenges`, `app/admin/video-reports`, `app/admin/ui/AdminVideos.tsx`, `app/api/admin/players/[playerId]/**` (live routes only), `app/api/admin/{challenges,videos,video-reports}`.
 - Booking and group sessions that look up app parents: `app/book`, `app/admin/booking-requests`, `app/group-sessions/[id]`, `app/api/group-sessions/checkout`, `app/r/[token]`.
+- Also from plan 2: `lib/assertOwnsPlayer.ts`, `/api/admin/parents*`, `/admin/parent/*`, `/admin/aprent/*`, `app/admin/private-sessions`, the `/admin/parent/…` links, `ParentAccountSettings` contact fields, and every `session.user.id` / `token.sub` used as a database id.
 - Cutover checklist: staff passwords set via the CRM, preview deploy login as staff, rotate `AUTH_SECRET`, deploy plans 2 + 3 together.
 
 ## Carry-forward from the plan 1 final review (2026-12-16)
