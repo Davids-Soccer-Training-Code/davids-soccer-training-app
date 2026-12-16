@@ -5,6 +5,7 @@ import { sql } from "@/db";
 import { authOptions } from "@/lib/auth";
 import { welcomeStep } from "@/lib/loginRules";
 import { loadLiveLogin, markSetupFinished } from "@/lib/loginStore";
+import { SignOutButton } from "@/app/ui/SignOutButton";
 
 import { WelcomeFlow, type WelcomePlayer } from "./ui/WelcomeFlow";
 
@@ -27,7 +28,22 @@ export default async function WelcomePage() {
   if (!loginId) redirect("/login?callbackUrl=%2Fwelcome");
 
   const live = await loadLiveLogin(loginId);
-  if (!live) redirect("/login?callbackUrl=%2Fwelcome");
+  // Access turned off in the CRM. The session cookie is only re-checked every
+  // LIVE_CHECK_MS, so /login would still treat this user as signed in and send
+  // them back here; show the message and a sign-out button instead.
+  if (!live) {
+    return (
+      <div className="min-h-screen bg-emerald-50">
+        <main className="relative mx-auto max-w-2xl space-y-4 px-6 py-10">
+          <h1 className="text-2xl font-semibold text-gray-900">App access is off</h1>
+          <p className="text-sm text-gray-600">
+            Your app access has been turned off. Contact Coach David if you think this is a mistake.
+          </p>
+          <SignOutButton />
+        </main>
+      </div>
+    );
+  }
 
   const nameRows = (live.kind === "staff"
     ? await sql`SELECT name FROM crm_staff WHERE id = ${live.ownerId}`

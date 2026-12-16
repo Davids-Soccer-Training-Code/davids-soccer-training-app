@@ -66,6 +66,8 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
+    // Ambiguous / Expired errors come back to the login form as ?error=.
+    error: "/login",
   },
   callbacks: {
     async jwt({ token, user, trigger }) {
