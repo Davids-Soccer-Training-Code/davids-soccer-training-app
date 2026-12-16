@@ -11,6 +11,7 @@ import {
   sendGroupSignupOwnerNotificationEmail,
 } from "@/lib/groupSignupEmails";
 import PrintSectionButton from "@/app/admin/ui/PrintSectionButton";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
@@ -879,6 +880,7 @@ async function saveSessionScorecardsAction(formData: FormData) {
 }
 
 export default async function GroupTrainingPage() {
+  await requireStaffPage();
   const [sessionRows, signupRows, appPlayerRows, scorecardRows] = await Promise.all([
     sql`
       SELECT

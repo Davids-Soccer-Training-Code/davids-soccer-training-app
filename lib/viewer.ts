@@ -3,6 +3,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
+import { isSessionStale } from "@/lib/loginRules";
 import { loadLiveLogin } from "@/lib/loginStore";
 
 export type Viewer =
@@ -17,6 +18,7 @@ export async function getViewerFromRequest(req: NextRequest): Promise<Viewer | n
 
   const live = await loadLiveLogin(token.loginId);
   if (!live || live.kind !== token.kind || live.ownerId !== token.ownerId) return null;
+  if (isSessionStale(live.invitedAt, token.authTime)) return null;
 
   return live.kind === "staff"
     ? { kind: "staff", staffId: live.ownerId, loginId: live.loginId, mustFinishSetup: live.mustFinishSetup }

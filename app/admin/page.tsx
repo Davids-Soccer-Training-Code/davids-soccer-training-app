@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 
 import { hasOwnerAccess } from "@/lib/ownerGate.server";
 import { LockButton } from "./unlock/ui/OwnerGate";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,7 @@ function SectionCard({
 }
 
 export default async function AdminPage() {
+  await requireStaffPage();
   const unlocked = await hasOwnerAccess();
 
   return (

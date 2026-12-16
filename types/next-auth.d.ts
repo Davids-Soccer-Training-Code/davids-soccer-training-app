@@ -38,6 +38,7 @@ declare module "next-auth/jwt" {
     isAdmin?: boolean;
     mustFinishSetup?: boolean;
     checkedAt?: number;
+    authTime?: number;
     revoked?: boolean;
   }
 }

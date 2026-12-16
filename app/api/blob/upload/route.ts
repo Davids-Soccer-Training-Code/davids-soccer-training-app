@@ -1,10 +1,11 @@
 import { put } from "@vercel/blob";
-import { getToken } from "next-auth/jwt";
 import { NextRequest } from "next/server";
 
+import { getViewerFromRequest } from "@/lib/viewer";
+
 export async function POST(req: NextRequest) {
-  const token = await getToken({ req, secret: process.env.AUTH_SECRET });
-  if (!token) {
+  const viewer = await getViewerFromRequest(req);
+  if (!viewer) {
     return new Response("Unauthorized", { status: 401 });
   }
 

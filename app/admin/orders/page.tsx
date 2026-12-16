@@ -1,10 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { listAdminOrders } from "@/lib/points/service";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOrdersPage() {
+  await requireStaffPage();
   const orders = await listAdminOrders().catch(() => []);
 
   return (

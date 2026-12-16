@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   decideLogin,
+  isSessionStale,
   isSetupAllowedPath,
   isTempPasswordExpired,
   loginErrorMessage,
@@ -26,6 +27,7 @@ function candidate(over: Partial<LoginCandidate> = {}): LoginCandidate {
     passwordHash: "hash",
     mustFinishSetup: false,
     tempPasswordExpiresAt: null,
+    invitedAt: new Date("2026-12-01T12:00:00Z"),
     ...over,
   };
 }
@@ -118,4 +120,19 @@ test("decideLogin: two candidates with no password match stay CredentialsSignin,
     decideLogin([candidate(), candidate({ kind: "staff", loginId: 2, ownerId: 4 })], [false, false], NOW),
     { ok: false, error: "CredentialsSignin" }
   );
+});
+
+test("isSessionStale: signed in after the invite is fresh", () => {
+  const invitedAt = new Date("2026-12-10T12:00:00Z");
+  assert.equal(isSessionStale(invitedAt, invitedAt.getTime() + 1), false);
+  assert.equal(isSessionStale(invitedAt, invitedAt.getTime()), false);
+});
+
+test("isSessionStale: a newer invite ends an older session", () => {
+  const invitedAt = new Date("2026-12-10T12:00:00Z");
+  assert.equal(isSessionStale(invitedAt, invitedAt.getTime() - 1), true);
+});
+
+test("isSessionStale: a token with no authTime is stale", () => {
+  assert.equal(isSessionStale(new Date("2026-12-10T12:00:00Z"), undefined), true);
 });

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { sql } from "@/db";
 
 import AdminWaiversClient from "./ui/AdminWaiversClient";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ type WaiverRow = {
 };
 
 export default async function AdminWaiversPage() {
+  await requireStaffPage();
   const rows = (await sql`
     SELECT
       sd.id::text AS id,

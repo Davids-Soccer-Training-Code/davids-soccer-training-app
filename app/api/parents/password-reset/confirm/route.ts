@@ -55,7 +55,15 @@ export async function POST(req: NextRequest) {
     return json({ error: "Reset code was not found or has expired." }, 400);
   }
 
-  if (reset.attempt_count >= 5) {
+  // Claim the attempt before comparing, so parallel guesses can't exceed 5.
+  const claimed = (await sql`
+    UPDATE parent_password_reset_codes
+    SET attempt_count = attempt_count + 1
+    WHERE id = ${reset.id} AND attempt_count < 5
+    RETURNING attempt_count
+  `) as unknown as Array<{ attempt_count: number }>;
+
+  if (claimed.length === 0) {
     await sql`
       UPDATE parent_password_reset_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ${reset.id}
     `;
@@ -63,11 +71,6 @@ export async function POST(req: NextRequest) {
   }
 
   if (!(await bcrypt.compare(code, reset.code_hash))) {
-    await sql`
-      UPDATE parent_password_reset_codes
-      SET attempt_count = attempt_count + 1
-      WHERE id = ${reset.id}
-    `;
     return json({ error: "Incorrect reset code." }, 400);
   }
 
@@ -80,6 +83,7 @@ export async function POST(req: NextRequest) {
     FROM crm_parents p
     WHERE l.crm_parent_id = p.id
       AND p.id = ${reset.crm_parent_id}
+      AND lower(trim(p.email)) = ${email}
       AND p.app_enabled = true
     RETURNING l.id
   `) as unknown as Array<{ id: number }>;

@@ -3,7 +3,7 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 
-import { decideLogin, parseIdentifier } from "@/lib/loginRules";
+import { decideLogin, isSessionStale, parseIdentifier } from "@/lib/loginRules";
 import { findLoginCandidates, loadLiveLogin, recordLogin } from "@/lib/loginStore";
 
 // How stale a session's view of its login may get before the jwt callback
@@ -51,7 +51,12 @@ export const authOptions: NextAuthOptions = {
         }
 
         const c = decision.candidate;
-        await recordLogin(c.loginId);
+        try {
+          await recordLogin(c.loginId);
+        } catch (err) {
+          // A failed last-login write must not refuse a good login.
+          console.error("recordLogin failed", err);
+        }
         return {
           id: `${c.kind}:${c.ownerId}`,
           kind: c.kind,
@@ -78,6 +83,7 @@ export const authOptions: NextAuthOptions = {
         token.isAdmin = user.isAdmin === true;
         token.mustFinishSetup = user.mustFinishSetup === true;
         token.checkedAt = Date.now();
+        token.authTime = Date.now();
         token.revoked = false;
         return token;
       }
@@ -86,8 +92,20 @@ export const authOptions: NextAuthOptions = {
 
       const stale = Date.now() - (token.checkedAt ?? 0) > LIVE_CHECK_MS;
       if (trigger === "update" || stale) {
-        const live = await loadLiveLogin(token.loginId);
-        if (!live || live.kind !== token.kind || live.ownerId !== token.ownerId) {
+        let live: Awaited<ReturnType<typeof loadLiveLogin>>;
+        try {
+          live = await loadLiveLogin(token.loginId);
+        } catch (err) {
+          // Keep the token as is; checkedAt stays put so the next call retries.
+          console.error("loadLiveLogin failed", err);
+          return token;
+        }
+        if (
+          !live ||
+          live.kind !== token.kind ||
+          live.ownerId !== token.ownerId ||
+          isSessionStale(live.invitedAt, token.authTime)
+        ) {
           token.revoked = true;
           return token;
         }

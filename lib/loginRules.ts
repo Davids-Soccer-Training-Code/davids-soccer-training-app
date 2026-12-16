@@ -12,6 +12,7 @@ export type LoginCandidate = {
   passwordHash: string;
   mustFinishSetup: boolean;
   tempPasswordExpiresAt: Date | null;
+  invitedAt: Date; // app_logins.invited_at: the CRM's latest grant
 };
 
 export type LoginIdentifier =
@@ -71,6 +72,12 @@ export function decideLogin(
   const candidate = matched[0];
   if (isTempPasswordExpired(candidate, now)) return { ok: false, error: "Expired" };
   return { ok: true, candidate };
+}
+
+// The CRM sets invited_at on every grant (invite, resend, access back on).
+// A session that signed in before the latest one is revoked.
+export function isSessionStale(invitedAt: Date, authTime: number | undefined): boolean {
+  return authTime === undefined || invitedAt.getTime() > authTime;
 }
 
 export function newPasswordProblem(password: string, confirm: string): string | null {

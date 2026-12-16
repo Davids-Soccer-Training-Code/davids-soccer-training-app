@@ -6,10 +6,12 @@ import { authOptions } from "@/lib/auth";
 import { COACH_LABELS, COACH_SLUGS } from "@/lib/bookingSchedule";
 import { getCoachProfiles } from "@/lib/coaches";
 import { CoachProfilesClient, type EditableCoach } from "./ui/CoachProfilesClient";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCoachesPage() {
+  await requireStaffPage();
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (!session.user.isAdmin) redirect("/admin");

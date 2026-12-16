@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { AdminVideos } from "@/app/admin/ui/AdminVideos";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminVideosPage() {
+export default async function AdminVideosPage() {
+  await requireStaffPage();
   return (
     <div className="min-h-screen bg-emerald-50">
       <main className="mx-auto max-w-6xl px-6 py-10">

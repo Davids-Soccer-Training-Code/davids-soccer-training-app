@@ -5,6 +5,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
 import { AddGoalForm } from "./ui/AddGoalForm";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ export default async function AddGoalPage({
 }: {
   searchParams: Promise<{ player?: string; reminder?: string; coach?: string }>;
 }) {
+  await requireStaffPage();
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (!session.user.isAdmin) redirect("/admin");

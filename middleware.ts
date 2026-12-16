@@ -46,6 +46,7 @@ export default withAuth(
     return NextResponse.redirect(url);
   },
   {
+    pages: { signIn: "/login" },
     callbacks: {
       // Admin pages need a staff login, or it's a redirect to /login. Every
       // other path passes here: API routes check for themselves (assertAdmin

@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
 import { BookingRequestsClient, type BookingRequest } from "./ui/BookingRequestsClient";
 import { LockButton } from "../unlock/ui/OwnerGate";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ function Shell({ subtitle, action, children }: {
 }
 
 export default async function BookingRequestsPage() {
+  await requireStaffPage();
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (!session.user.isAdmin) redirect("/admin");

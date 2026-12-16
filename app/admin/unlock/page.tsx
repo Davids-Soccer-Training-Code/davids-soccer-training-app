@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { isGateConfigured } from "@/lib/ownerGate";
 import { hasOwnerAccess } from "@/lib/ownerGate.server";
 import { OwnerGate } from "./ui/OwnerGate";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export default async function UnlockPage({
 }: {
   searchParams: Promise<{ next?: string; reason?: string }>;
 }) {
+  await requireStaffPage();
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (!session.user.isAdmin) redirect("/admin");

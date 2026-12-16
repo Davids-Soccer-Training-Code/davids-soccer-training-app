@@ -10,6 +10,7 @@ type LoginRow = {
   password_hash: string;
   must_finish_setup: boolean;
   temp_password_expires_at: string | Date | null;
+  invited_at: string | Date;
 };
 
 function toCandidate(r: LoginRow): LoginCandidate {
@@ -20,6 +21,7 @@ function toCandidate(r: LoginRow): LoginCandidate {
     passwordHash: r.password_hash,
     mustFinishSetup: r.must_finish_setup === true,
     tempPasswordExpiresAt: r.temp_password_expires_at ? new Date(r.temp_password_expires_at) : null,
+    invitedAt: new Date(r.invited_at),
   };
 }
 
@@ -31,7 +33,7 @@ export async function findLoginCandidates(id: LoginIdentifier): Promise<LoginCan
 
   const rows = (await sql`
     SELECT 'staff' AS kind, l.id AS login_id, s.id AS owner_id, l.password_hash,
-           l.must_finish_setup, l.temp_password_expires_at
+           l.must_finish_setup, l.temp_password_expires_at, l.invited_at
     FROM crm_staff s
     JOIN app_logins l ON l.crm_staff_id = s.id
     WHERE (${email}::text IS NOT NULL AND lower(trim(s.email)) = ${email}::text)
@@ -40,7 +42,7 @@ export async function findLoginCandidates(id: LoginIdentifier): Promise<LoginCan
            AND right(regexp_replace(coalesce(s.phone, ''), '\\D', '', 'g'), 10) = ${phone}::text)
     UNION ALL
     SELECT 'parent' AS kind, l.id AS login_id, p.id AS owner_id, l.password_hash,
-           l.must_finish_setup, l.temp_password_expires_at
+           l.must_finish_setup, l.temp_password_expires_at, l.invited_at
     FROM crm_parents p
     JOIN app_logins l ON l.crm_parent_id = p.id
     WHERE p.app_enabled = true
@@ -62,7 +64,7 @@ export async function loadLiveLogin(loginId: number): Promise<LiveLogin | null> 
     SELECT CASE WHEN l.crm_staff_id IS NOT NULL THEN 'staff' ELSE 'parent' END AS kind,
            l.id AS login_id,
            coalesce(l.crm_staff_id, l.crm_parent_id) AS owner_id,
-           l.password_hash, l.must_finish_setup, l.temp_password_expires_at
+           l.password_hash, l.must_finish_setup, l.temp_password_expires_at, l.invited_at
     FROM app_logins l
     LEFT JOIN crm_parents p ON p.id = l.crm_parent_id
     WHERE l.id = ${loginId}

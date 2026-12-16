@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
 import { COACH_LABELS, COACH_SLUGS, type CoachSlug } from "@/lib/bookingSchedule";
 import { CoachPlayersClient, type CoachPlayer } from "./ui/CoachPlayersClient";
+import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export default async function CoachPlayersPage({
 }: {
   searchParams: Promise<{ coach?: string; player?: string }>;
 }) {
+  await requireStaffPage();
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
   if (!session.user.isAdmin) redirect("/admin");

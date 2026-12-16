@@ -51,6 +51,16 @@ export async function POST(req: NextRequest) {
   }
   const parent = parents[0];
 
+  const recent = (await sql`
+    SELECT count(*)::int AS n
+    FROM parent_password_reset_codes
+    WHERE crm_parent_id = ${parent.id}
+      AND created_at > now() - interval '1 hour'
+  `) as unknown as Array<{ n: number }>;
+  if ((recent[0]?.n ?? 0) >= 3) {
+    return json({ error: "Too many reset requests. Try again in an hour." }, 429);
+  }
+
   await sql`
     UPDATE parent_password_reset_codes
     SET used_at = CURRENT_TIMESTAMP
