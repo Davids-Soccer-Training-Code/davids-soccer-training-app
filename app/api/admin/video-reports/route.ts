@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertAdmin, getAdminActorId } from "@/lib/adminAuth";
+import { assertAdmin, getAdminStaffId } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -53,8 +53,8 @@ export async function PATCH(req: NextRequest) {
   if (err) return err;
 
   try {
-    const userId = await getAdminActorId(req);
-    if (!userId) return new Response("Unauthorized", { status: 401 });
+    const staffId = await getAdminStaffId(req);
+    if (!staffId) return new Response("Unauthorized", { status: 401 });
 
     const body = await req.json();
     const { reportId, status, action } = body;
@@ -78,7 +78,7 @@ export async function PATCH(req: NextRequest) {
       SET
         status = ${status},
         resolved_at = ${status === "resolved" || status === "dismissed" ? now : null},
-        resolved_by = ${userId}
+        resolved_by_staff_id = ${staffId}
       WHERE id = ${reportId}
     `;
 

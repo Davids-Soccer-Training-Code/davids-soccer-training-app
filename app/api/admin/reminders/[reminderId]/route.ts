@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { assertAdmin, getAdminActorId } from "@/lib/adminAuth";
+import { assertAdmin, getAdminStaffId } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +18,14 @@ export async function PATCH(
   const { reminderId } = await ctx.params;
   const body = (await req.json().catch(() => ({}))) as { status?: unknown };
   const status = body.status === "open" ? "open" : "done";
-  const actor = await getAdminActorId(req);
+  const staffId = await getAdminStaffId(req);
 
   const rows = (await sql`
     UPDATE coach_reminders
-    SET status   = ${status},
-        done_at  = CASE WHEN ${status} = 'done' THEN now() ELSE NULL END,
-        done_by  = ${status === "done" ? actor : null}
+    SET status           = ${status},
+        done_at          = CASE WHEN ${status} = 'done' THEN now() ELSE NULL END,
+        done_by          = NULL,
+        done_by_staff_id = ${status === "done" ? staffId : null}
     WHERE id = ${reminderId}
     RETURNING id
   `) as unknown as Array<{ id: string }>;

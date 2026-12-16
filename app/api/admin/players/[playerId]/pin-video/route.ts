@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertAdmin, getAdminActorId } from "@/lib/adminAuth";
+import { assertAdmin, getAdminStaffId } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +13,8 @@ export async function POST(
   if (err) return err;
 
   try {
-    const userId = await getAdminActorId(req);
-    if (!userId) return new Response("Unauthorized", { status: 401 });
+    const staffId = await getAdminStaffId(req);
+    if (!staffId) return new Response("Unauthorized", { status: 401 });
 
     const body = await req.json();
     const { videoId, priority, note } = body;
@@ -24,8 +24,8 @@ export async function POST(
     }
 
     await sql`
-      INSERT INTO coach_video_pins (player_id, video_id, pinned_by, priority, note)
-      VALUES (${playerId}, ${videoId}, ${userId}, ${priority || 1}, ${note || null})
+      INSERT INTO coach_video_pins (player_id, video_id, pinned_by_staff_id, priority, note)
+      VALUES (${playerId}, ${videoId}, ${staffId}, ${priority || 1}, ${note || null})
       ON CONFLICT (player_id, video_id)
       DO UPDATE SET
         priority = ${priority || 1},

@@ -1,14 +1,33 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 
+import { isSetupAllowedPath } from "@/lib/loginRules";
 import { isOwnerPath, isGateConfigured, requestHasOwnerAccess } from "@/lib/ownerGate";
+
+function isAdminPage(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
 
 export default withAuth(
   async function middleware(req) {
     const { pathname, search } = req.nextUrl;
-    if (!isOwnerPath(pathname)) return NextResponse.next();
-
     const isApi = pathname.startsWith("/api/");
+    const token = req.nextauth.token;
+
+    // A login still on its temp password, or with kid details to fill in,
+    // reaches only /welcome (and sign-in, sign-out, photo upload) until done.
+    if (
+      token?.kind &&
+      token.revoked !== true &&
+      token.mustFinishSetup === true &&
+      !isSetupAllowedPath(pathname)
+    ) {
+      return isApi
+        ? NextResponse.json({ error: "Finish setting up your account first." }, { status: 403 })
+        : NextResponse.redirect(new URL("/welcome", req.url));
+    }
+
+    if (!isOwnerPath(pathname)) return NextResponse.next();
 
     // Fail closed: with no code configured there is nothing to check against,
     // so the owner sections stay shut rather than falling open to every admin.
@@ -28,16 +47,22 @@ export default withAuth(
   },
   {
     callbacks: {
-      // Pages keep the original behaviour: admin session or redirect to /login.
-      // API routes are left to assertAdmin so the x-security-code scripting
-      // path and the 401/403 responses stay intact — middleware only adds the
-      // owner gate for those.
-      authorized: ({ token, req }) =>
-        req.nextUrl.pathname.startsWith("/api/admin") ? true : token?.isAdmin === true,
+      // Admin pages need a staff login, or it's a redirect to /login. Every
+      // other path passes here: API routes check for themselves (assertAdmin
+      // keeps the x-security-code scripting path and its 401/403s), and
+      // other pages are public or check their own session.
+      authorized: ({ token, req }) => {
+        if (!isAdminPage(req.nextUrl.pathname)) return true;
+        return token?.kind === "staff" && token.revoked !== true && token.isAdmin === true;
+      },
     },
   }
 );
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  // Everything except Next's own assets and static files, so the setup gate
+  // covers every page and API.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml|webmanifest|mp4)$).*)",
+  ],
 };

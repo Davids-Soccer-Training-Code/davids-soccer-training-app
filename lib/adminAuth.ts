@@ -3,6 +3,7 @@ import "server-only";
 import { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { sql } from "@/db";
+import { getViewerFromRequest } from "@/lib/viewer";
 
 function hasValidSecurityCode(req: NextRequest) {
   const expected = process.env.SECURITY_CODE;
@@ -11,39 +12,30 @@ function hasValidSecurityCode(req: NextRequest) {
   return provided === expected;
 }
 
+// Admin = a staff login that is still live in app_logins, or the
+// SECURITY_CODE header (scripts).
 export async function assertAdmin(req: NextRequest) {
-  const token = await getToken({ req });
-  if (token?.sub && token.isAdmin === true) {
-    return null;
-  }
+  if (hasValidSecurityCode(req)) return null;
 
-  if (hasValidSecurityCode(req)) {
-    return null;
-  }
+  const viewer = await getViewerFromRequest(req);
+  if (viewer?.kind === "staff") return null;
 
-  if (token?.sub) {
-    return new Response("Forbidden", { status: 403 });
-  }
-
+  const token = await getToken({ req, secret: process.env.AUTH_SECRET });
+  if (token?.kind) return new Response("Forbidden", { status: 403 });
   return new Response("Unauthorized", { status: 401 });
 }
 
-export async function getAdminActorId(req: NextRequest) {
-  const token = await getToken({ req });
-  if (token?.sub && token.isAdmin === true) return token.sub;
+// The staff member acting, for the *_by_staff_id columns. With only the
+// security code (scripts), it is the owner's staff row.
+export async function getAdminStaffId(req: NextRequest): Promise<number | null> {
+  const viewer = await getViewerFromRequest(req);
+  if (viewer?.kind === "staff") return viewer.staffId;
 
   if (!hasValidSecurityCode(req)) return null;
 
-  if (token?.sub) return token.sub;
-
   const rows = (await sql`
-    SELECT id
-    FROM parents
-    WHERE is_admin = true
-    ORDER BY created_at ASC
-    LIMIT 1
-  `) as unknown as Array<{ id: string }>;
-
+    SELECT id FROM crm_staff WHERE is_owner = true ORDER BY id ASC LIMIT 1
+  `) as unknown as Array<{ id: number }>;
   return rows[0]?.id ?? null;
 }
 
