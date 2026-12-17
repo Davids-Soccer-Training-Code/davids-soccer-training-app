@@ -17,6 +17,7 @@ const LEGEND: { label: string; color: string }[] = [
   { label: "Testing", color: "#377bd3" },
   { label: "Reviews", color: "#8753c7" },
   { label: "Film analysis", color: "#bc781c" },
+  { label: "DST Online", color: "#0f8b8d" },
 ];
 
 const FILTERS: { key: "all" | EventKind; label: string; color?: string }[] = [
@@ -25,6 +26,7 @@ const FILTERS: { key: "all" | EventKind; label: string; color?: string }[] = [
   { key: "test", label: "Testing", color: "#377bd3" },
   { key: "report", label: "Reviews", color: "#8753c7" },
   { key: "film", label: "Film analysis", color: "#bc781c" },
+  { key: "online", label: "DST Online", color: "#0f8b8d" },
 ];
 
 type YM = { y: number; m: number }; // m is 0-based

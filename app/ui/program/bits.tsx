@@ -3,11 +3,12 @@ import "./program.css";
 import type { CalendarEvent, EventKind } from "@/lib/program/rules";
 import { Icon } from "./Icon";
 
-export const KIND_TONE: Record<EventKind, "green" | "blue" | "purple" | "orange"> = {
+export const KIND_TONE: Record<EventKind, "green" | "blue" | "purple" | "orange" | "teal"> = {
   session: "green",
   test: "blue",
   report: "purple",
   film: "orange",
+  online: "teal",
 };
 
 const MONTHS_SHORT = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -47,7 +48,7 @@ export function Pill({
   tone = "green",
 }: {
   children: React.ReactNode;
-  tone?: "green" | "blue" | "purple" | "orange" | "gray";
+  tone?: "green" | "blue" | "purple" | "orange" | "teal" | "gray";
 }) {
   return (
     <span className={`pill ${tone}`}>
@@ -66,7 +67,7 @@ export function Stat({
   caption,
 }: {
   icon: React.ReactNode;
-  tone: "green" | "blue" | "purple" | "orange";
+  tone: "green" | "blue" | "purple" | "orange" | "teal";
   label: string;
   value: string;
   percent: number;

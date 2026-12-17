@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 
 import { sql } from "@/db";
+import { ensureDstCode, getDstState } from "@/lib/dstOnline";
+import { arizonaDate, type DstState } from "@/lib/dstOnlineParse";
 import {
   buildCalendar, coachDisplayName, numberSessions, packageUsage, pickPackage, programFor,
   type CalendarEvent, type Direction, type NumberedSession, type PackageRow, type PlayerSessionRow,
@@ -30,6 +32,7 @@ export type ProgramSnapshot = {
   filmUsed: number;
   focus: { text: string; updatedDate: string } | null;
   events: CalendarEvent[];
+  dst: { status: "not_eligible" } | { status: "unreachable" } | { status: "ok"; state: DstState };
   todayLocal: string;
 };
 
@@ -189,17 +192,37 @@ export async function loadProgram(player: Player): Promise<ProgramSnapshot> {
   const focusRow = (focusRows as unknown as Array<{ focus: string; d: string }>)[0];
   const focus = focusRow ? { text: focusRow.focus, updatedDate: focusRow.d } : null;
 
+  let dst: ProgramSnapshot["dst"];
+  if (pkg?.packageType !== "complete_player_program") {
+    dst = { status: "not_eligible" };
+  } else {
+    let s = await getDstState(player.id);
+    if (s && !s.link && !s.code) {
+      // Cache is bypassed (not revalidateTag): tags can't be revalidated during render.
+      await ensureDstCode(player.id);
+      s = (await getDstState(player.id, { fresh: true })) ?? s;
+    }
+    dst = s ? { status: "ok", state: s } : { status: "unreachable" };
+  }
+  const online = dst.status === "ok"
+    ? dst.state.lessons.flatMap((l) => {
+        const date = arizonaDate(l.completedAt);
+        return date ? [{ number: l.number, title: l.title, date }] : [];
+      })
+    : [];
+
   const events = buildCalendar({
     sessions,
     testDays,
     reports: reports.map((r) => ({ id: r.id, type: r.type, title: r.title, date: r.date })),
     film: film.map((f) => ({ id: f.id, title: f.title, submittedDate: f.submittedDate, reviewedDate: f.reviewedDate, number: f.number })),
+    online,
   });
 
   return {
     pkg, sessions, tests, reports, film,
     filmAllowance: pkg?.config?.filmReviews ?? 0,
-    filmUsed, focus, events,
+    filmUsed, focus, events, dst,
     todayLocal: (todayRows as unknown as Array<{ today: string }>)[0].today,
   };
 }

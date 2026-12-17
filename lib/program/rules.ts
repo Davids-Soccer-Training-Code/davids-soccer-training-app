@@ -133,7 +133,7 @@ export const REPORT_NAME: Record<ReportKind, string> = {
   blurb: "Session Note",
 };
 
-export type EventKind = "session" | "test" | "report" | "film";
+export type EventKind = "session" | "test" | "report" | "film" | "online";
 
 export type CalendarEvent = {
   id: string; date: string; time: string | null; kind: EventKind;
@@ -145,9 +145,10 @@ export type CalendarInput = {
   testDays: { date: string; tests: number }[];
   reports: { id: string; type: ReportKind; title: string; date: string }[];
   film: { id: string; title: string; submittedDate: string; reviewedDate: string | null; number: number }[];
+  online: { number: number; title: string; date: string }[];
 };
 
-const KIND_ORDER: Record<EventKind, number> = { report: 0, session: 1, test: 2, film: 3 };
+const KIND_ORDER: Record<EventKind, number> = { report: 0, session: 1, test: 2, film: 3, online: 4 };
 
 export function buildCalendar(input: CalendarInput): CalendarEvent[] {
   const out: CalendarEvent[] = [];
@@ -183,6 +184,12 @@ export function buildCalendar(input: CalendarInput): CalendarEvent[] {
         fullTitle: `Film Analysis · Review ${f.number}`, status: "Reviewed", detail: f.title,
       });
     }
+  }
+  for (const o of input.online) {
+    out.push({
+      id: `online-${o.number}`, date: o.date, time: null, kind: "online", title: `DST Online · Lesson ${o.number}`,
+      fullTitle: `DST Online · Lesson ${o.number}: ${o.title}`, status: "Completed", detail: o.title,
+    });
   }
   return out.sort((a, b) => (a.date === b.date ? KIND_ORDER[a.kind] - KIND_ORDER[b.kind] : a.date < b.date ? -1 : 1));
 }

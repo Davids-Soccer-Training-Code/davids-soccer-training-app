@@ -104,6 +104,7 @@ test("buildCalendar merges sources sorted by date", () => {
     testDays: [{ date: "2026-12-01", tests: 3 }],
     reports: [{ id: "r1", type: "baseline", title: "Start", date: "2026-11-30" }],
     film: [{ id: "f1", title: "Game", submittedDate: "2026-12-02", reviewedDate: "2026-12-04", number: 1 }],
+    online: [],
   });
   assert.deepEqual(ev.map((e) => [e.date, e.kind, e.title, e.status]), [
     ["2026-11-30", "report", "Initial review", "Published"],
@@ -112,4 +113,19 @@ test("buildCalendar merges sources sorted by date", () => {
     ["2026-12-02", "film", "Film submitted", "Submitted"],
     ["2026-12-04", "film", "Film review 1", "Reviewed"],
   ]);
+});
+
+test("buildCalendar emits completed DST Online lessons after film on the same day", () => {
+  const ev = buildCalendar({
+    sessions: [], testDays: [], reports: [],
+    film: [{ id: "f1", title: "Game", submittedDate: "2026-12-18", reviewedDate: null, number: 1 }],
+    online: [{ number: 3, title: "Weak foot", date: "2026-12-18" }],
+  });
+  assert.deepEqual(ev.map((e) => e.kind), ["film", "online"]);
+  const o = ev[1];
+  assert.equal(o.title, "DST Online · Lesson 3");
+  assert.equal(o.fullTitle, "DST Online · Lesson 3: Weak foot");
+  assert.equal(o.status, "Completed");
+  assert.equal(o.date, "2026-12-18");
+  assert.equal(o.time, null);
 });
