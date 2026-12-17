@@ -1,6 +1,5 @@
-// The stored shape of each coaching report type. Extracted from
-// AdminPlayerClient so the coach-facing form writes exactly what the player
-// profile reads — a report saved with the wrong keys renders blank, which is
+// The stored shape of each coaching report type, shared so the coach-facing
+// form writes exactly what the player's Reviews page reads — a report saved with the wrong keys renders blank, which is
 // worse than not saving it at all.
 
 export type ReportType = "blurb" | "baseline" | "progress" | "final";

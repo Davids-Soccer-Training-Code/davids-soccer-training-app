@@ -50,20 +50,19 @@ const KIND_BLURB: Record<ReminderKind, string> = {
   data_collection: "Run the tests so the report has real numbers behind it.",
 };
 
-// Report reminders open the coach form prefilled; data reminders open the test
-// form. The other two have nowhere to go — they're done in the world.
+// Report reminders open the coach form prefilled; data reminders open the
+// player's Tests tab. The other two have nowhere to go — they're done in the world.
 const KIND_HREF: Partial<Record<ReminderKind, (appId: string) => string>> = {
   mini_note: (id) => `/admin/coach/add-report?player=${id}&type=blurb`,
   initial_report: (id) => `/admin/coach/add-report?player=${id}&type=baseline`,
   progress_report: (id) => `/admin/coach/add-report?player=${id}&type=progress`,
-  data_collection: (id) => `/admin/coach/add-tests?player=${id}`,
+  data_collection: (id) => `/admin/player/${id}?tab=tests`,
 };
 
 // Tack the round trip onto a form link: which reminder sent them, and whose tab
-// to put them back on. The add-tests form is left out on purpose — it saves
-// several tests and then recomputes, so it owns its own exit.
+// to put them back on. (The player page ignores these; recording a test result
+// closes the data reminder server-side.)
 function withReturn(href: string, reminderId: string, coach: CoachSlug): string {
-  if (href.startsWith("/admin/coach/add-tests")) return href;
   return `${href}&reminder=${reminderId}&coach=${coach}`;
 }
 
