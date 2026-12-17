@@ -6,7 +6,6 @@ import { del, put } from "@vercel/blob";
 import { sql } from "@/db";
 import { authOptions } from "@/lib/auth";
 import {
-  PLAYER_DASHBOARD_URL,
   sendGroupSignupConfirmationEmail,
   sendGroupSignupOwnerNotificationEmail,
 } from "@/lib/groupSignupEmails";
@@ -513,7 +512,6 @@ async function addSignupFromAppPlayerAction(formData: FormData) {
 
   if (hasPaid) {
     const playerFullName = `${firstName} ${lastName}`.trim();
-    const loginEmail = contactEmail;
     const ownerAlertEmail =
       process.env.GROUP_SIGNUP_ALERT_EMAIL ||
       process.env.GMAIL_USER_GROUPS ||
@@ -529,8 +527,6 @@ async function addSignupFromAppPlayerAction(formData: FormData) {
         sessionDateEnd: session.session_date_end,
         location: session.location,
         receiptUrl: null,
-        loginEmail,
-        loginPassword: null,
       });
     } catch (emailError) {
       console.error("Failed to send group signup confirmation email", emailError);
@@ -548,9 +544,6 @@ async function addSignupFromAppPlayerAction(formData: FormData) {
         sessionDateEnd: session.session_date_end,
         location: session.location,
         receiptUrl: null,
-        parentPortalUrl: PLAYER_DASHBOARD_URL,
-        parentLoginEmail: loginEmail,
-        parentLoginPassword: null,
       });
     } catch (ownerEmailError) {
       console.error("Failed to send group signup owner alert email", ownerEmailError);
@@ -645,8 +638,6 @@ async function addManualSignupAction(formData: FormData) {
         sessionDateEnd: session.session_date_end,
         location: session.location,
         receiptUrl: null,
-        loginEmail: contactEmail,
-        loginPassword: null,
       });
     } catch (emailError) {
       console.error("Failed to send group signup confirmation email", emailError);
@@ -664,9 +655,6 @@ async function addManualSignupAction(formData: FormData) {
         sessionDateEnd: session.session_date_end,
         location: session.location,
         receiptUrl: null,
-        parentPortalUrl: PLAYER_DASHBOARD_URL,
-        parentLoginEmail: contactEmail,
-        parentLoginPassword: null,
       });
     } catch (ownerEmailError) {
       console.error("Failed to send group signup owner alert email", ownerEmailError);

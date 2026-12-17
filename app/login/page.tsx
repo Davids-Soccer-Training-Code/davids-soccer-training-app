@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const callbackUrl = params.callbackUrl || "/players";
 
   const session = await getServerSession(authOptions);
-  if (session?.user?.id) {
+  if (session?.user?.kind) {
     redirect(callbackUrl);
   }
 

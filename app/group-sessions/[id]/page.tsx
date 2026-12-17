@@ -7,6 +7,7 @@ import { PublicSiteHeader } from "@/app/ui/PublicSiteHeader";
 import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
 import { getGroupSessionById } from "@/lib/groupSessions";
+import { listPlayersForParent } from "@/lib/playerIdentity";
 import {
   formatUsdPrice,
   getGroupSessionSignupPrice,
@@ -27,7 +28,6 @@ type ParentRow = {
   email: string | null;
   phone: string | null;
   name: string | null;
-  is_admin: boolean;
 };
 
 type PlayerRow = {
@@ -40,14 +40,6 @@ type PlayerRow = {
   focus_areas: string | null;
   long_term_development_notes: string | null;
   in_privates: boolean;
-};
-
-type PaidSignupRow = {
-  first_name: string | null;
-  last_name: string | null;
-  contact_email: string | null;
-  contact_phone: string | null;
-  emergency_contact: string | null;
 };
 
 function formatSessionDate(input: string) {
@@ -81,21 +73,6 @@ function formatSpotsRemaining(spots: number) {
   return `${spots} ${spots === 1 ? "spot" : "spots"} remaining`;
 }
 
-function splitPlayerName(name: string) {
-  const cleaned = name.trim().replace(/\s+/g, " ");
-  if (!cleaned) return { firstName: "", lastName: "" };
-  const [firstName, ...rest] = cleaned.split(" ");
-  return { firstName, lastName: rest.join(" ") };
-}
-
-function normalizeText(value: string | null | undefined) {
-  return String(value ?? "").trim().toLowerCase();
-}
-
-function normalizeDigits(value: string | null | undefined) {
-  return String(value ?? "").replace(/\D/g, "");
-}
-
 export default async function GroupSessionDetailPage({ params }: PageProps) {
   const { id } = await params;
   const sessionId = Number(id);
@@ -110,106 +87,47 @@ export default async function GroupSessionDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  // The page is public; a signed-in parent just gets their details pre-filled.
   const authSession = await getServerSession(authOptions);
-  const parentId = authSession?.user?.id ?? null;
+  const crmParentId =
+    authSession?.user?.kind === "parent" ? (authSession.user.crmParentId ?? null) : null;
 
-  let parent: ParentRow = {
-    email: null,
-    phone: null,
-    name: null,
-    is_admin: false,
-  };
+  let parent: ParentRow = { email: null, phone: null, name: null };
   let players: PlayerRow[] = [];
   let alreadySignedPlayerIds: string[] = [];
 
-  if (parentId) {
+  if (crmParentId) {
     const parentRows = (await sql`
-      SELECT email, phone, name, is_admin
-      FROM parents
-      WHERE id = ${parentId}
+      SELECT nullif(btrim(email), '') AS email, nullif(btrim(phone), '') AS phone, name
+      FROM crm_parents
+      WHERE id = ${crmParentId}
       LIMIT 1
     `) as unknown as ParentRow[];
     parent = parentRows[0] ?? parent;
 
-    players = (await sql`
-      SELECT
-        id,
-        name,
-        birthdate::text AS birthdate,
-        age::int AS age,
-        dominant_foot,
-        team_level,
-        focus_areas,
-        long_term_development_notes,
-        in_privates
-      FROM players
-      WHERE parent_id = ${parentId}
-      ORDER BY created_at ASC
-    `) as unknown as PlayerRow[];
+    players = (await listPlayersForParent(crmParentId)).map((player) => ({
+      id: String(player.id),
+      name: player.name,
+      birthdate: player.birthdate,
+      age: player.age,
+      dominant_foot: player.dominantFoot,
+      team_level: player.team,
+      focus_areas: player.focusAreas,
+      long_term_development_notes: player.notes,
+      in_privates: player.inPrivates,
+    }));
 
     const paidSignups = (await sql`
-      SELECT
-        first_name,
-        last_name,
-        contact_email,
-        contact_phone,
-        emergency_contact
-      FROM player_signups
-      WHERE group_session_id = ${session.id}
-        AND has_paid = true
-    `) as unknown as PaidSignupRow[];
-
-    const playerFullNameToId = new Map(
-      players.map((player) => [normalizeText(player.name), player.id] as const)
-    );
-    const playerFirstLastToId = new Map<string, string>();
-    for (const player of players) {
-      const split = splitPlayerName(player.name);
-      const first = normalizeText(split.firstName);
-      const last = normalizeText(split.lastName);
-      if (!first) continue;
-      playerFirstLastToId.set(`${first}|${last}`, player.id);
-      if (!last) playerFirstLastToId.set(`${first}|player`, player.id);
-    }
-
-    const parentEmail = normalizeText(parent.email);
-    const parentPhoneDigits = normalizeDigits(parent.phone);
-    const parentName = normalizeText(parent.name);
+      SELECT ps.crm_player_id::text AS crm_player_id
+      FROM player_signups ps
+      JOIN crm_players pl ON pl.id = ps.crm_player_id
+      WHERE ps.group_session_id = ${session.id}
+        AND ps.has_paid = true
+        AND pl.parent_id = ${crmParentId}
+    `) as unknown as Array<{ crm_player_id: string }>;
 
     alreadySignedPlayerIds = Array.from(
-      new Set(
-        paidSignups
-          .map((signup) => {
-            const signupEmail = normalizeText(signup.contact_email);
-            const signupPhoneDigits = normalizeDigits(signup.contact_phone);
-            const emergencyContactText = normalizeText(signup.emergency_contact);
-            const emergencyContactDigits = normalizeDigits(signup.emergency_contact);
-            const signupFirst = normalizeText(signup.first_name);
-            const signupLast = normalizeText(signup.last_name);
-            const signupFull = normalizeText(
-              `${signup.first_name ?? ""} ${signup.last_name ?? ""}`
-            );
-
-            const emailMatch = Boolean(parentEmail && signupEmail === parentEmail);
-            const phoneMatch = Boolean(
-              parentPhoneDigits &&
-                (signupPhoneDigits === parentPhoneDigits ||
-                  emergencyContactDigits.includes(parentPhoneDigits))
-            );
-            const parentNameMatch = Boolean(
-              parentName && emergencyContactText.includes(parentName)
-            );
-
-            if (!emailMatch && !phoneMatch && !parentNameMatch) return null;
-
-            return (
-              playerFullNameToId.get(signupFull) ||
-              playerFirstLastToId.get(`${signupFirst}|${signupLast}`) ||
-              null
-            );
-          })
-          .filter((playerId): playerId is string => Boolean(playerId))
-      )
+      new Set(paidSignups.map((row) => row.crm_player_id))
     );
   }
 
@@ -221,11 +139,11 @@ export default async function GroupSessionDetailPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-linear-to-b from-white to-emerald-50">
-      {parentId ? (
+      {crmParentId ? (
         <ParentPortalHeader
           title="Group session signup"
           subtitle="Review session details, then complete checkout."
-          isAdmin={parent.is_admin}
+          isAdmin={authSession?.user?.isAdmin === true}
           email={parent.email}
           phone={parent.phone}
         />
@@ -238,10 +156,10 @@ export default async function GroupSessionDetailPage({ params }: PageProps) {
       <section className="py-14 md:py-20 px-6 bg-linear-to-b from-emerald-50 to-white">
         <div className="container mx-auto max-w-6xl">
           <Link
-            href={parentId ? "/players" : "/"}
+            href={crmParentId ? "/players" : "/"}
             className="inline-flex items-center text-emerald-700 font-semibold hover:text-emerald-800 transition-colors"
           >
-            {parentId ? "← Back to your players" : "← Back to upcoming sessions"}
+            {crmParentId ? "← Back to your players" : "← Back to upcoming sessions"}
           </Link>
 
           <div className="grid lg:grid-cols-2 gap-8 mt-6">
@@ -312,7 +230,7 @@ export default async function GroupSessionDetailPage({ params }: PageProps) {
             </div>
 
             <div>
-              {parentId ? (
+              {crmParentId ? (
                 <SessionCheckoutForm
                   sessionId={session.id}
                   sessionPrice={session.price}

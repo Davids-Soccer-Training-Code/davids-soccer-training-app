@@ -1,6 +1,5 @@
 import { sql } from "@/db";
 import { loadPlayer, listPlayerSessions } from "@/lib/playerIdentity";
-import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 
 export type PlayerContextData = {
   player: {
@@ -39,22 +38,17 @@ export type PlayerContextData = {
   }>;
 };
 
-// TEMP: accepts the old string ids until Task 9 narrows it to number.
-export async function preparePlayerContext(
-  crmPlayerId: number | string
-): Promise<PlayerContextData> {
-  const id = typeof crmPlayerId === "number" ? crmPlayerId : parseCrmPlayerId(crmPlayerId);
-  if (id === null) throw new Error("Player not found");
+export async function preparePlayerContext(crmPlayerId: number): Promise<PlayerContextData> {
 
   // 1. Get player profile
-  const player = await loadPlayer(id);
+  const player = await loadPlayer(crmPlayerId);
   if (!player) throw new Error("Player not found");
 
   // 2. Get latest computed metrics
   const metricsRows = await sql`
     SELECT computed_at::text as computed_at, data
     FROM player_profiles
-    WHERE crm_player_id = ${id}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY computed_at DESC
     LIMIT 1
   `;
@@ -69,19 +63,19 @@ export async function preparePlayerContext(
   const goalsRows = await sql`
     SELECT name, due_date::text as due_date, completed
     FROM player_goals
-    WHERE crm_player_id = ${id}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY completed ASC, due_date ASC NULLS LAST
     LIMIT 20
   ` as unknown as Array<{ name: string; due_date: string | null; completed: boolean }>;
 
   // 4. Recent sessions from the CRM (the player_sessions write-ups are not carried)
-  const sessionsRows = await listPlayerSessions(id, 20);
+  const sessionsRows = await listPlayerSessions(crmPlayerId, 20);
 
   // 5. Get test history
   const testsRows = await sql`
     SELECT test_name, test_date::text as test_date, scores
     FROM player_tests
-    WHERE crm_player_id = ${id}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY test_date DESC
     LIMIT 20
   ` as unknown as Array<{ test_name: string; test_date: string; scores: Record<string, unknown> }>;

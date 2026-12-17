@@ -1,7 +1,6 @@
 import "server-only";
 
 import { sql } from "@/db";
-import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 
 // The reminder rules. Generation and closing live together so a rule and the
 // condition that satisfies it can't drift apart.
@@ -533,14 +532,9 @@ async function pruneOutOfProgram(): Promise<number> {
 // narrowed to one player, so the two can never disagree about what "done"
 // means. Tests are deliberately not included: that form saves several rows and
 // then recomputes, and closing mid-way would be a lie.
-// TEMP: accepts the old string ids until Task 9 narrows it to number.
-export async function closeRemindersForPlayer(
-  crmPlayerId: number | string
-): Promise<number> {
-  const id = typeof crmPlayerId === "number" ? crmPlayerId : parseCrmPlayerId(crmPlayerId);
-  if (id === null) return 0;
-  const reports = await closeSatisfied(id);
-  const goals = await closeSatisfiedGoals(id);
+export async function closeRemindersForPlayer(crmPlayerId: number): Promise<number> {
+  const reports = await closeSatisfied(crmPlayerId);
+  const goals = await closeSatisfiedGoals(crmPlayerId);
   return reports + goals;
 }
 

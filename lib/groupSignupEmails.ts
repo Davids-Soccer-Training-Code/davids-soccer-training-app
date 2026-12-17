@@ -57,8 +57,6 @@ export async function sendGroupSignupConfirmationEmail(params: {
   sessionDateEnd: string | null;
   location: string | null;
   receiptUrl: string | null;
-  loginEmail: string;
-  loginPassword: string | null;
 }) {
   const mailer = getGroupsMailer();
   if (!mailer) return;
@@ -81,15 +79,7 @@ export async function sendGroupSignupConfirmationEmail(params: {
           <p style="margin: 0 0 8px;"><strong>Time:</strong> ${timeLabel}</p>
           <p style="margin: 0;"><strong>Location:</strong> ${params.location || "TBD"}</p>
         </div>
-        <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-top: 12px;">
-          <p style="margin: 0 0 8px;"><strong>Player App:</strong> <a href="${PLAYER_DASHBOARD_URL}" style="color: #047857;">${PLAYER_DASHBOARD_URL}</a></p>
-          <p style="margin: 0 0 8px;"><strong>Login email:</strong> ${params.loginEmail}</p>
-          ${
-            params.loginPassword
-              ? `<p style="margin: 0;"><strong>Temporary password:</strong> ${params.loginPassword}</p>`
-              : `<p style="margin: 0;">Use your existing password for sign in.</p>`
-          }
-        </div>
+        <p style="margin: 14px 0 0; color: #374151;">Coach David will send you app access after your first session.</p>
         ${
           params.receiptUrl
             ? `<p style="margin: 16px 0 0;"><a href="${params.receiptUrl}" style="color: #047857;">View Stripe receipt</a></p>`
@@ -111,9 +101,6 @@ export async function sendGroupSignupOwnerNotificationEmail(params: {
   sessionDateEnd: string | null;
   location: string | null;
   receiptUrl: string | null;
-  parentPortalUrl: string;
-  parentLoginEmail: string;
-  parentLoginPassword: string | null;
 }) {
   const mailer = getGroupsMailer();
   if (!mailer) return;
@@ -139,15 +126,6 @@ export async function sendGroupSignupOwnerNotificationEmail(params: {
           <p style="margin: 0 0 8px;"><strong>Emergency contact:</strong> ${params.emergencyContact}</p>
           <p style="margin: 0 0 8px;"><strong>Contact phone:</strong> ${params.contactPhone || "N/A"}</p>
           <p style="margin: 0;"><strong>Contact email:</strong> ${params.contactEmail}</p>
-        </div>
-        <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-top: 14px;">
-          <p style="margin: 0 0 8px;"><strong>Parent App URL:</strong> <a href="${params.parentPortalUrl}" style="color: #047857;">${params.parentPortalUrl}</a></p>
-          <p style="margin: 0 0 8px;"><strong>Parent app email:</strong> ${params.parentLoginEmail}</p>
-          ${
-            params.parentLoginPassword
-              ? `<p style="margin: 0;"><strong>Parent app password:</strong> ${params.parentLoginPassword}</p>`
-              : `<p style="margin: 0;">Existing account reused (password unchanged).</p>`
-          }
         </div>
         ${
           params.receiptUrl

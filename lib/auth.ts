@@ -122,7 +122,6 @@ export const authOptions: NextAuthOptions = {
       }
       session.user = {
         ...session.user,
-        id: `${token.kind}:${token.ownerId}`,
         kind: token.kind,
         crmParentId: token.kind === "parent" ? token.ownerId : null,
         staffId: token.kind === "staff" ? token.ownerId : null,

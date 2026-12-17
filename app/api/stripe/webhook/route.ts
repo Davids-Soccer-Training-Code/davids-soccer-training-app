@@ -6,7 +6,6 @@ import {
   markPlayerSignupsPaidByCheckoutSession,
 } from "@/lib/groupSessions";
 import {
-  PLAYER_DASHBOARD_URL,
   sendGroupSignupConfirmationEmail,
   sendGroupSignupOwnerNotificationEmail,
 } from "@/lib/groupSignupEmails";
@@ -65,12 +64,7 @@ export async function POST(request: NextRequest) {
         receiptUrl,
       });
 
-      const metadata = checkoutSession.metadata || {};
-      const metadataLoginEmail = (metadata.parent_portal_email || "").trim();
-      const metadataLoginPassword = (metadata.parent_portal_password || "").trim();
       const primarySignup = paidSignups[0];
-      const loginEmail = metadataLoginEmail || primarySignup?.contact_email || "";
-      const loginPassword = metadataLoginPassword || null;
 
       if (primarySignup?.contact_email) {
         const session = await getGroupSessionById(primarySignup.group_session_id);
@@ -88,8 +82,6 @@ export async function POST(request: NextRequest) {
               sessionDateEnd: session.session_date_end,
               location: session.location,
               receiptUrl,
-              loginEmail,
-              loginPassword,
             });
           } catch (emailError) {
             console.error("Failed to send group signup confirmation email", emailError);
@@ -112,9 +104,6 @@ export async function POST(request: NextRequest) {
               sessionDateEnd: session.session_date_end,
               location: session.location,
               receiptUrl,
-              parentPortalUrl: PLAYER_DASHBOARD_URL,
-              parentLoginEmail: loginEmail,
-              parentLoginPassword: loginPassword,
             });
           } catch (ownerEmailError) {
             console.error("Failed to send group signup owner alert email", ownerEmailError);

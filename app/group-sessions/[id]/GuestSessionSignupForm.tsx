@@ -52,7 +52,6 @@ export default function GuestSessionSignupForm({
   const [parentName, setParentName] = useState("");
   const [parentEmail, setParentEmail] = useState("");
   const [parentPhone, setParentPhone] = useState("");
-  const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [players, setPlayers] = useState<GuestPlayerDraft[]>([makeEmptyPlayer()]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -96,18 +95,13 @@ export default function GuestSessionSignupForm({
     const cleanParentEmail = parentEmail.trim().toLowerCase();
     const cleanParentPhone = parentPhone.trim();
 
-    if (!cleanParentName || !cleanParentEmail || !cleanParentPhone || !password) {
-      setError("Parent name, email, phone, and password are required.");
+    if (!cleanParentName || !cleanParentEmail || !cleanParentPhone) {
+      setError("Parent name, email, and phone are required.");
       return;
     }
 
     if (!isValidEmail(cleanParentEmail)) {
       setError("Enter a valid parent email.");
-      return;
-    }
-
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
       return;
     }
 
@@ -155,7 +149,6 @@ export default function GuestSessionSignupForm({
           contactEmail: cleanParentEmail,
           contactPhone: cleanParentPhone,
           parentName: cleanParentName,
-          parentPassword: password,
           termsAccepted,
           players: players.map((player) => ({
             firstName: player.firstName.trim(),
@@ -197,7 +190,7 @@ export default function GuestSessionSignupForm({
         New Parent Signup + Checkout
       </h2>
       <p className="text-sm text-gray-600 mb-5">
-        Complete one form to create your app account, add player info, and continue to Stripe.
+        Complete one form to add player info and continue to Stripe. Coach David will send you app access after your first session.
       </p>
 
       <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
@@ -242,19 +235,6 @@ export default function GuestSessionSignupForm({
             onChange={(event) => setParentPhone(event.target.value)}
             required
             placeholder="Best number for updates"
-            className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-black placeholder:text-gray-500 caret-black outline-none focus:border-emerald-500"
-          />
-        </label>
-
-        <label className="block sm:col-span-2">
-          <span className="text-sm font-semibold text-gray-700">Create password *</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={6}
-            placeholder="At least 6 characters"
             className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-black placeholder:text-gray-500 caret-black outline-none focus:border-emerald-500"
           />
         </label>
@@ -429,7 +409,7 @@ export default function GuestSessionSignupForm({
             ? "Session Full"
             : isSubmitting
               ? "Starting Checkout..."
-              : `Create Account + Continue to Checkout (${signupCount})`}
+              : `Continue to Checkout (${signupCount})`}
         </button>
       </div>
     </form>

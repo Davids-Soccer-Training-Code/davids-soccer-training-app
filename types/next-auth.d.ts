@@ -14,9 +14,6 @@ declare module "next-auth" {
 
   interface Session {
     user?: {
-      // "parent:<crmParentId>" or "staff:<staffId>". Only a logged-in marker;
-      // never a database id.
-      id?: string;
       name?: string | null;
       email?: string | null;
       image?: string | null;

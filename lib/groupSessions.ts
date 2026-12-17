@@ -1,11 +1,5 @@
-import bcrypt from "bcryptjs";
-import crypto from "crypto";
-
 import { sql } from "@/db";
 import { normalizePhoneForLookup, normalizePhoneForStorage } from "@/lib/phone";
-
-const PORTAL_PASSWORD_CHARSET =
-  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
 export type GroupSessionWithAvailability = {
   id: number;
@@ -23,11 +17,8 @@ export type GroupSessionWithAvailability = {
 };
 
 export type GroupSignupProvisionResult = {
-  parentId: string;
-  playerId: string;
-  parentEmail: string;
-  parentWasCreated: boolean;
-  generatedPassword: string | null;
+  crmParentId: number;
+  crmPlayerId: number;
 };
 
 export type PaidPlayerSignup = {
@@ -91,15 +82,6 @@ function buildPlayerCrmNoteEntry(params: {
   ].filter(Boolean);
 
   return parts.join(" | ");
-}
-
-function generatePortalPassword(length = 10) {
-  const bytes = crypto.randomBytes(length);
-  let password = "";
-  for (let i = 0; i < length; i += 1) {
-    password += PORTAL_PASSWORD_CHARSET[bytes[i] % PORTAL_PASSWORD_CHARSET.length];
-  }
-  return password;
 }
 
 function mapGroupSessionRow(row: GroupSessionRaw): GroupSessionWithAvailability {
@@ -185,8 +167,10 @@ export async function getGroupSessionById(
 }
 
 export async function provisionParentAndPlayerForGroupSignup(data: {
-  existingParentId?: string | null;
-  portalPassword?: string | null;
+  // A signed-in parent's CRM id. Without it the parent is matched by email, then phone.
+  crmParentId?: number | null;
+  // A signed-in parent's chosen kid. Without it the kid is matched by name under the parent.
+  crmPlayerId?: number | null;
   contactEmail: string;
   contactPhone?: string | null;
   parentName?: string | null;
@@ -201,12 +185,12 @@ export async function provisionParentAndPlayerForGroupSignup(data: {
 }): Promise<GroupSignupProvisionResult> {
   const normalizedEmail = data.contactEmail.trim().toLowerCase();
   if (!normalizedEmail) {
-    throw new Error("A contact email is required to create a parent account.");
+    throw new Error("A contact email is required to create a contact.");
   }
 
   const playerName = `${data.firstName.trim()} ${data.lastName.trim()}`.trim();
   if (!playerName) {
-    throw new Error("Player name is required to create a player profile.");
+    throw new Error("Player name is required to create a CRM player.");
   }
 
   const parentName = cleanNullableText(data.parentName);
@@ -241,130 +225,7 @@ export async function provisionParentAndPlayerForGroupSignup(data: {
     developmentNotes,
   });
 
-  const existingParents = (data.existingParentId
-    ? await sql`
-      SELECT id, email, phone, name, crm_parent_id
-      FROM parents
-      WHERE id = ${data.existingParentId}
-      LIMIT 1
-    `
-    : await sql`
-      SELECT id, email, phone, name, crm_parent_id
-      FROM parents
-      WHERE lower(email) = lower(${normalizedEmail})
-        OR (
-          ${parentPhoneLookup}::text IS NOT NULL
-          AND (
-            regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${parentPhoneLookup}
-            OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${parentPhoneLookup}
-          )
-        )
-      ORDER BY
-        CASE WHEN lower(email) = lower(${normalizedEmail}) THEN 0 ELSE 1 END,
-        created_at ASC
-      LIMIT 1
-    `) as unknown as Array<{
-    id: string;
-    email: string | null;
-    phone: string | null;
-    name: string | null;
-    crm_parent_id: number | null;
-  }>;
-
-  let parentId = "";
-  let parentWasCreated = false;
-  let generatedPassword: string | null = null;
-  let crmParentId: number | null = existingParents[0]?.crm_parent_id || null;
-
-  if (existingParents[0]) {
-    parentId = existingParents[0].id;
-
-    if (parentName && !cleanNullableText(existingParents[0].name)) {
-      await sql`
-        UPDATE parents
-        SET name = ${parentName},
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${parentId}
-      `;
-    }
-
-    if (parentPhone && !cleanNullableText(existingParents[0].phone)) {
-      const phoneConflict = (await sql`
-        SELECT id
-        FROM parents
-        WHERE (
-            regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${parentPhoneLookup}
-            OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${parentPhoneLookup}
-          )
-          AND id <> ${parentId}
-        ORDER BY created_at ASC
-        LIMIT 1
-      `) as unknown as Array<{ id: string }>;
-
-      if (!phoneConflict[0]) {
-        await sql`
-          UPDATE parents
-          SET phone = ${parentPhone},
-              updated_at = CURRENT_TIMESTAMP
-          WHERE id = ${parentId}
-        `;
-      }
-    }
-
-    if (normalizedEmail && !cleanNullableText(existingParents[0].email)) {
-      const emailConflict = (await sql`
-        SELECT id
-        FROM parents
-        WHERE lower(email) = lower(${normalizedEmail})
-          AND id <> ${parentId}
-        LIMIT 1
-      `) as unknown as Array<{ id: string }>;
-
-      if (!emailConflict[0]) {
-        await sql`
-          UPDATE parents
-          SET email = ${normalizedEmail},
-              updated_at = CURRENT_TIMESTAMP
-          WHERE id = ${parentId}
-        `;
-      }
-    }
-  } else {
-    const passwordToStore = cleanNullableText(data.portalPassword) || generatePortalPassword(10);
-    generatedPassword = cleanNullableText(data.portalPassword) ? null : passwordToStore;
-    const passwordHash = await bcrypt.hash(passwordToStore, 10);
-
-    const phoneForInsert = parentPhone;
-    if (phoneForInsert && parentPhoneLookup) {
-      const phoneConflict = (await sql`
-        SELECT id
-        FROM parents
-        WHERE regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${parentPhoneLookup}
-           OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${parentPhoneLookup}
-        ORDER BY created_at ASC
-        LIMIT 1
-      `) as unknown as Array<{ id: string }>;
-
-      if (phoneConflict[0]) {
-        throw new Error(
-          "An account with this phone already exists. Log in with that email/phone instead."
-        );
-      }
-    }
-
-    const insertedParents = (await sql`
-      INSERT INTO parents (email, phone, name, password_hash)
-      VALUES (${normalizedEmail}, ${phoneForInsert}, ${parentName}, ${passwordHash})
-      RETURNING id
-    `) as unknown as Array<{ id: string }>;
-
-    if (!insertedParents[0]) {
-      throw new Error("Unable to create parent account.");
-    }
-
-    parentId = insertedParents[0].id;
-    parentWasCreated = true;
-  }
+  let crmParentId: number | null = data.crmParentId ?? null;
 
   if (!crmParentId) {
     const crmByEmail = (await sql`
@@ -443,89 +304,14 @@ export async function provisionParentAndPlayerForGroupSignup(data: {
     WHERE id = ${crmParentId}
   `;
 
-  await sql`
-    UPDATE parents
-    SET crm_parent_id = ${crmParentId},
-        updated_at = CURRENT_TIMESTAMP
-    WHERE id = ${parentId}
-      AND crm_parent_id IS NULL
-  `;
-
-  const existingPlayers = (await sql`
-    SELECT id, crm_player_id
-    FROM players
-    WHERE parent_id = ${parentId}
-      AND lower(name) = lower(${playerName})
-    LIMIT 1
-  `) as unknown as Array<{
-    id: string;
-    crm_player_id: number | null;
-  }>;
-
-  let playerId = "";
-  let crmPlayerId: number | null = existingPlayers[0]?.crm_player_id || null;
-
-  if (existingPlayers[0]) {
-    playerId = existingPlayers[0].id;
-
-    await sql`
-      UPDATE players
-      SET age = ${data.playerAge},
-          birthdate = COALESCE(birthdate, ${playerBirthdate}::date),
-          dominant_foot = CASE
-            WHEN NULLIF(dominant_foot, '') IS NULL AND NULLIF(${dominantFoot}, '') IS NOT NULL
-              THEN ${dominantFoot}
-            ELSE dominant_foot
-          END,
-          team_level = CASE
-            WHEN NULLIF(team_level, '') IS NULL AND NULLIF(${teamLevel}, '') IS NOT NULL
-              THEN ${teamLevel}
-            ELSE team_level
-          END,
-          long_term_development_notes = CASE
-            WHEN NULLIF(long_term_development_notes, '') IS NULL AND NULLIF(${developmentNotes}, '') IS NOT NULL
-              THEN ${developmentNotes}
-            ELSE long_term_development_notes
-          END,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ${playerId}
-    `;
-  } else {
-    const insertedPlayers = (await sql`
-      INSERT INTO players (
-        parent_id,
-        name,
-        age,
-        birthdate,
-        dominant_foot,
-        team_level,
-        long_term_development_notes
-      )
-      VALUES (
-        ${parentId},
-        ${playerName},
-        ${data.playerAge},
-        ${playerBirthdate}::date,
-        ${dominantFoot},
-        ${teamLevel},
-        ${developmentNotes}
-      )
-      RETURNING id
-    `) as unknown as Array<{ id: string }>;
-
-    if (!insertedPlayers[0]) {
-      throw new Error("Unable to create player profile.");
-    }
-
-    playerId = insertedPlayers[0].id;
-  }
+  let crmPlayerId: number | null = data.crmPlayerId ?? null;
 
   if (!crmPlayerId) {
     const existingCrmPlayers = (await sql`
       SELECT id
       FROM crm_players
       WHERE parent_id = ${crmParentId}
-        AND lower(name) = lower(${playerName})
+        AND lower(btrim(name)) = lower(${playerName})
       ORDER BY id ASC
       LIMIT 1
     `) as unknown as Array<{ id: number }>;
@@ -570,35 +356,12 @@ export async function provisionParentAndPlayerForGroupSignup(data: {
     WHERE id = ${crmPlayerId}
   `;
 
-  await sql`
-    UPDATE players
-    SET crm_player_id = ${crmPlayerId},
-        updated_at = CURRENT_TIMESTAMP
-    WHERE id = ${playerId}
-      AND crm_player_id IS NULL
-  `;
-
-  const parentEmailRows = (await sql`
-    SELECT email
-    FROM parents
-    WHERE id = ${parentId}
-    LIMIT 1
-  `) as unknown as Array<{ email: string | null }>;
-
-  const parentEmail =
-    cleanNullableText(parentEmailRows[0]?.email)?.toLowerCase() || normalizedEmail;
-
-  return {
-    parentId,
-    playerId,
-    parentEmail,
-    parentWasCreated,
-    generatedPassword,
-  };
+  return { crmParentId, crmPlayerId };
 }
 
 export async function createPlayerSignup(data: {
   group_session_id: number;
+  crm_player_id: number;
   first_name: string;
   last_name: string;
   emergency_contact: string;
@@ -613,6 +376,7 @@ export async function createPlayerSignup(data: {
   const rows = (await sql`
     INSERT INTO player_signups (
       group_session_id,
+      crm_player_id,
       first_name,
       last_name,
       emergency_contact,
@@ -627,6 +391,7 @@ export async function createPlayerSignup(data: {
     )
     VALUES (
       ${data.group_session_id},
+      ${data.crm_player_id},
       ${data.first_name},
       ${data.last_name},
       ${data.emergency_contact},

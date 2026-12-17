@@ -10,7 +10,6 @@ import {
 } from "@/lib/coachingReports";
 import { calculatePlayerBirthMeta, getBirthYearFromBirthdate } from "@/lib/playerAge";
 import { loadPlayer } from "@/lib/playerIdentity";
-import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 import {
   mergeScoreHistory,
   requirementReadings,
@@ -239,14 +238,9 @@ function buildReport(row: {
   };
 }
 
-// TEMP: accepts the old string ids until Task 9 narrows it to number.
-export async function getPlayerSheetData(
-  crmPlayerId: number | string
-): Promise<PlayerSheetData | null> {
-  const id = typeof crmPlayerId === "number" ? crmPlayerId : parseCrmPlayerId(crmPlayerId);
-  if (id === null) return null;
+export async function getPlayerSheetData(crmPlayerId: number): Promise<PlayerSheetData | null> {
 
-  const identity = await loadPlayer(id);
+  const identity = await loadPlayer(crmPlayerId);
   if (!identity) return null;
   const player: PlayerRow = {
     id: String(identity.id),
@@ -268,11 +262,11 @@ export async function getPlayerSheetData(
   };
 
   const [rank, testRows, goalRows, reportRows] = await Promise.all([
-    getPlayerRank(id),
+    getPlayerRank(crmPlayerId),
     sql`
       SELECT test_name, test_date::text AS test_date, scores
       FROM player_tests
-      WHERE crm_player_id = ${id}
+      WHERE crm_player_id = ${crmPlayerId}
       ORDER BY test_date ASC, created_at ASC
     ` as unknown as Promise<TestRow[]>,
     sql`
@@ -288,7 +282,7 @@ export async function getPlayerSheetData(
         ) AS steps
       FROM player_period_goals g
       LEFT JOIN player_goal_steps s ON s.period_goal_id = g.id
-      WHERE g.crm_player_id = ${id}
+      WHERE g.crm_player_id = ${crmPlayerId}
       GROUP BY g.id
       ORDER BY g.end_date DESC, g.start_date DESC
       LIMIT 1
@@ -303,7 +297,7 @@ export async function getPlayerSheetData(
     sql`
       SELECT type, title, report_date::text AS report_date, content
       FROM player_coaching_reports
-      WHERE crm_player_id = ${id} AND type IN ('progress', 'baseline')
+      WHERE crm_player_id = ${crmPlayerId} AND type IN ('progress', 'baseline')
       ORDER BY report_date DESC, created_at DESC
       LIMIT 1
     ` as unknown as Promise<
