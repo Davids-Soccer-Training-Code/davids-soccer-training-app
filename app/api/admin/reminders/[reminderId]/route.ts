@@ -24,7 +24,6 @@ export async function PATCH(
     UPDATE coach_reminders
     SET status           = ${status},
         done_at          = CASE WHEN ${status} = 'done' THEN now() ELSE NULL END,
-        done_by          = NULL,
         done_by_staff_id = ${status === "done" ? staffId : null}
     WHERE id = ${reminderId}
     RETURNING id
