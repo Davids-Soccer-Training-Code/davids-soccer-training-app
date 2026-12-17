@@ -3,7 +3,6 @@ import { assertAdmin } from "@/lib/adminAuth";
 import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
-import { getPlayerContact, fireAdminSms } from "@/lib/adminSms";
 import { closeRemindersForPlayer } from "@/lib/coachReminders";
 
 export async function GET(
@@ -70,15 +69,8 @@ export async function POST(
   // sweep, so a coach who walks back to their list sees it gone.
   await closeRemindersForPlayer(crmPlayerId);
 
-  const typeLabel = type === "baseline" ? "Baseline Snapshot" : type === "progress" ? "Progress Report" : "Coach's Note";
-  const contact = await getPlayerContact(crmPlayerId);
-  if (contact?.phone) {
-    const appUrl = process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
-    fireAdminSms(
-      contact.phone,
-      `Hi! Coach David just posted a new ${typeLabel} for ${contact.player_name}: "${title}". Read it here: ${appUrl}/player/${playerId}/reports`
-    );
-  }
+  // No parent text: the player-facing reports page was removed on 2026-12-16,
+  // so there is nothing to link to until the new reports view exists.
 
   return Response.json({ report }, { status: 201 });
 }

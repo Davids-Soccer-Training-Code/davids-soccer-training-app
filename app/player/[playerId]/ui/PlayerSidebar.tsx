@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  FileText,
   Settings,
   Menu,
   X,
@@ -17,7 +16,6 @@ const ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { label: "Dashboard", path: "", icon: LayoutDashboard },
-  { label: "Feedback & Reports", path: "/reports", icon: FileText },
   { label: "Settings", path: "/settings", icon: Settings },
 ];
 
