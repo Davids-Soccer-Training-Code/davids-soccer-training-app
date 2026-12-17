@@ -1033,3 +1033,5 @@ Three things were not exercised end to end:
 - the group checkout UI, because no group session is upcoming; the code has no password field
 
 Check all three on the preview deploy at cutover.
+
+**Cleanup applied 2026-12-16:** app change deployed (3eb4391), `--refresh` re-run, then 0060 applied. Old tables and id columns dropped, 192 `coach_reminders.done_by` values saved to `legacy.coach_reminders_done_by`, `legacy.parents.password_hash` dropped. Untracked `scripts/add-training-session.mjs` (wrote `player_sessions`) no longer works.
