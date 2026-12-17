@@ -1018,3 +1018,18 @@ Each step needs the user's go-ahead.
 - Run `node scripts/archive-legacy-identity.mjs --refresh` again right before the cleanup migration. The old app keeps writing rows between the cutover archive and the deploy, and the cleanup drops the columns that link them.
 - Drop `legacy.parents.password_hash`.
 - Delete the dead routes from the 2026-12-16 audit: `/api/admin/booking-locations` and `/api/admin/players/[playerId]/goals/[goalId]` if still uncalled.
+
+## Outcome (2026-12-16)
+
+The app was built on `crm-cutover` (`c531485..9b930ac`) and the CRM on `crm-cutover` (`7518332`). Neither branch is pushed. All 11 tasks passed review. The final review's verdict was "Ready with fixes", and those fixes are in `9b930ac`.
+
+Migration 0059 is **applied** to production.
+
+The live test passed. It used contact #105 with kid 50, and staff #4. Afterwards, every table total matched the snapshot taken before the test.
+
+Three things were not exercised end to end:
+- the CRM logic page, because it needs a CRM login
+- the birthday lock, because kid 50 has no CRM birthday
+- the group checkout UI, because no group session is upcoming; the code has no password field
+
+Check all three on the preview deploy at cutover.
