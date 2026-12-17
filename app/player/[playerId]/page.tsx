@@ -197,6 +197,20 @@ export default async function PlayerDashboardPage(props: {
             />,
           );
         }
+        if (!onProgram) {
+          const notesCount = reports.filter((r) => r.type === "blurb").length;
+          cards.push(
+            <Stat
+              key="notes"
+              icon={<Icon name="ClipboardList" />}
+              tone="purple"
+              label="Session notes"
+              value={String(notesCount)}
+              percent={0}
+              caption={notesCount === 1 ? "note from your coach" : "notes from your coach"}
+            />,
+          );
+        }
         cards.push(
           filmAllowance > 0 ? (
             <Stat
