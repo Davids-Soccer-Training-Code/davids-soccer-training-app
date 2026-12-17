@@ -1,15 +1,4 @@
 import { getTestDefinitionByName } from "./testDefinitions";
-import {
-  RANK_TESTS,
-  type RankKey,
-  type TestRankResult,
-  type NextRankChecklist,
-  evaluateTest,
-  computeOverallRank,
-  nextRankChecklist,
-  missionDoneByRankFrom,
-  mergeScoreHistory,
-} from "./rankSystem";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 
@@ -22,8 +11,6 @@ export type PlayerTestRow = {
   created_at: string;
   updated_at: string;
 };
-
-export type MissionLite = { target_rank: string; status: string };
 
 function toFiniteNumber(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -38,48 +25,6 @@ function num(scores: Record<string, unknown>, key: string) {
   return toFiniteNumber(scores[key]);
 }
 
-function mean(values: Array<number | null>): number | null {
-  const nums = values.filter((v): v is number => typeof v === "number");
-  if (nums.length !== values.length || nums.length === 0) return null;
-  return nums.reduce((a, b) => a + b, 0) / nums.length;
-}
-
-function meanOfFour(values: Array<number | null>): number | null {
-  if (values.length !== 4) return null;
-  return mean(values);
-}
-
-function avgOfAll(values: Array<number | null>): number | null {
-  return mean(values);
-}
-
-function minOfAll(values: Array<number | null>): number | null {
-  const nums = values.filter((v): v is number => typeof v === "number");
-  if (nums.length !== values.length || nums.length === 0) return null;
-  return Math.min(...nums);
-}
-
-function maxOfAll(values: Array<number | null>): number | null {
-  const nums = values.filter((v): v is number => typeof v === "number");
-  if (nums.length !== values.length || nums.length === 0) return null;
-  return Math.max(...nums);
-}
-
-function maxOf(values: Array<number | null>): number | null {
-  const nums = values.filter((v): v is number => typeof v === "number");
-  if (nums.length === 0) return null;
-  return Math.max(...nums);
-}
-
-function safeAsymmetryPct(
-  strong: number | null,
-  weak: number | null
-): number | null {
-  if (strong === null || weak === null) return null;
-  if (strong === 0) return null;
-  return ((strong - weak) / strong) * 100;
-}
-
 function pctChange(
   current: number | null,
   previous: number | null
@@ -91,6 +36,24 @@ function pctChange(
 
 function delta(current: number | null, previous: number | null) {
   return current === null || previous === null ? null : current - previous;
+}
+
+// Merge a test's history (newest-first) into one snapshot: each field keeps its
+// most recent non-empty value, so a later session that only recorded some fields
+// does not blank out the others.
+export function mergeScoreHistory(
+  rowsNewestFirst: Array<Record<string, unknown> | null | undefined>
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  for (const row of rowsNewestFirst) {
+    if (!row) continue;
+    for (const [key, value] of Object.entries(row)) {
+      if (key in merged) continue;
+      if (value === null || value === undefined || value === "") continue;
+      merged[key] = value;
+    }
+  }
+  return merged;
 }
 
 function pickLatestByTest(tests: PlayerTestRow[]) {
@@ -130,80 +93,13 @@ function echoFields(
   return m;
 }
 
+// Every numeric field a test defines becomes a metric, read straight from the
+// entered scores.
 function computeMetricsForSingleTest(
   testName: string,
   scores: Record<string, unknown>
 ): Record<string, number | null> {
-  const metrics: Record<string, number | null> = {};
-
-  // POWER (best + averages of each foot)
-  if (testName === "Power") {
-    const strong = [1, 2, 3, 4].map((i) => num(scores, `power_strong_${i}`));
-    const weak = [1, 2, 3, 4].map((i) => num(scores, `power_weak_${i}`));
-    const strongAvg = meanOfFour(strong);
-    const weakAvg = meanOfFour(weak);
-    metrics.shot_power_strong_avg = strongAvg;
-    metrics.shot_power_weak_avg = weakAvg;
-    metrics.shot_power_strong_max = maxOf(strong);
-    metrics.shot_power_weak_max = maxOf(weak);
-    metrics.shot_power_asymmetry_pct = safeAsymmetryPct(strongAvg, weakAvg);
-    return metrics;
-  }
-
-  // DISTANCE (best + averages of each foot)
-  if (testName === "Distance") {
-    const strong = [1, 2, 3, 4].map((i) => num(scores, `serve_strong_${i}`));
-    const weak = [1, 2, 3, 4].map((i) => num(scores, `serve_weak_${i}`));
-    const strongAvg = meanOfFour(strong);
-    const weakAvg = meanOfFour(weak);
-    metrics.serve_distance_strong_avg = strongAvg;
-    metrics.serve_distance_weak_avg = weakAvg;
-    metrics.serve_distance_strong_max = maxOf(strong);
-    metrics.serve_distance_weak_max = maxOf(weak);
-    metrics.serve_distance_asymmetry_pct = safeAsymmetryPct(strongAvg, weakAvg);
-    return metrics;
-  }
-
-  // 5-10-5 AGILITY (lower is better)
-  if (testName === "5-10-5 Agility") {
-    const trials = [1, 2, 3].map((i) => num(scores, `agility_${i}`));
-    metrics.agility_5_10_5_best_time = minOfAll(trials);
-    metrics.agility_5_10_5_avg_time = avgOfAll(trials);
-    metrics.agility_5_10_5_worst_time = maxOfAll(trials);
-    return metrics;
-  }
-
-  // SINGLE-LEG HOP
-  if (testName === "Single-leg Hop") {
-    const left = [1, 2, 3].map((i) => num(scores, `hop_left_${i}`));
-    const right = [1, 2, 3].map((i) => num(scores, `hop_right_${i}`));
-    const leftMax = maxOfAll(left);
-    const rightMax = maxOfAll(right);
-    const hopMax =
-      leftMax === null || rightMax === null ? null : Math.max(leftMax, rightMax);
-    metrics.single_leg_hop_left = leftMax;
-    metrics.single_leg_hop_right = rightMax;
-    metrics.single_leg_hop_asymmetry_pct =
-      hopMax === null || hopMax === 0
-        ? null
-        : (Math.abs((leftMax ?? 0) - (rightMax ?? 0)) / hopMax) * 100;
-    metrics.single_leg_hop_left_avg = avgOfAll(left);
-    metrics.single_leg_hop_right_avg = avgOfAll(right);
-    return metrics;
-  }
-
-  // DOUBLE-LEG JUMPS
-  if (testName === "Double-leg Jumps") {
-    const jumpsArr = [1, 2, 3].map((i) => num(scores, `jump_${i}`));
-    metrics.double_leg_jumps_best = maxOfAll(jumpsArr);
-    metrics.double_leg_jumps_avg = avgOfAll(jumpsArr);
-    return metrics;
-  }
-
-  // Juggling, Dribbling, Passing, Skill Moves, Shooting Accuracy, First Touch:
-  // chart the raw entered values directly.
-  Object.assign(metrics, echoFields(testName, scores));
-  return metrics;
+  return echoFields(testName, scores);
 }
 
 function computeTestProgressions(
@@ -300,19 +196,8 @@ function computeTestProgressions(
   return progressions;
 }
 
-export type ProfileRanks = {
-  overall: { rank: RankKey; index: number };
-  per_test: Record<
-    string,
-    { rank: RankKey; index: number; passed_by_rank: Record<RankKey, boolean> }
-  >;
-  session_count: number;
-  mission_done_by_rank: Record<RankKey, boolean>;
-  next_checklist: NextRankChecklist;
-};
-
 export type PlayerProfileData = {
-  version: 2;
+  version: 3;
   computed_at: string;
   sources: {
     tests_total: number;
@@ -326,7 +211,6 @@ export type PlayerProfileData = {
   }>;
   inputs: Record<string, Json>;
   metrics: Record<string, number | null>;
-  ranks: ProfileRanks;
   comparisons?: {
     previous_profile_id: string;
     deltas: Record<string, number | null>;
@@ -370,8 +254,6 @@ export type PlayerProfileData = {
 export function computePlayerProfile(args: {
   tests: PlayerTestRow[];
   nowIso: string;
-  sessionCount?: number;
-  missions?: MissionLite[];
   previousProfile?: { id: string; data: PlayerProfileData } | null;
 }): PlayerProfileData {
   const { byName, latest } = pickLatestByTest(args.tests);
@@ -397,57 +279,6 @@ export function computePlayerProfile(args: {
     inputs[testName] = mergedScores as Json;
   }
 
-  // --- Rank computation ---------------------------------------------------
-  const sessionCount = args.sessionCount ?? 0;
-  const missionDoneByRank = missionDoneByRankFrom(args.missions ?? []);
-
-  // For rank evaluation, merge each test's full history (newest-first) so that a
-  // rank tier reads its own field's last recorded value even when the most recent
-  // session only covered a different tier's fields (e.g. cross-dribble loops
-  // entered later must not wipe earlier figure-8 loop progress). pickLatestByTest
-  // sorts each byName list newest-first.
-  const mergedScoresByTest = (testName: string) =>
-    mergeScoreHistory((byName.get(testName) ?? []).map((t) => t.scores ?? {}));
-
-  const perTest: Record<string, TestRankResult> = {};
-  for (const testName of RANK_TESTS) {
-    perTest[testName] = evaluateTest(testName, mergedScoresByTest(testName));
-  }
-
-  const overall = computeOverallRank({
-    perTest,
-    sessionCount,
-    missionDoneByRank,
-  });
-
-  const latestScores = Object.fromEntries(
-    RANK_TESTS.map((t) => [t, mergedScoresByTest(t)])
-  );
-  const next = nextRankChecklist({
-    currentRankIndex: overall.rankIndex,
-    perTest,
-    sessionCount,
-    missionDoneByRank,
-    latestScores,
-  });
-
-  const ranks: ProfileRanks = {
-    overall: { rank: overall.rank, index: overall.rankIndex },
-    per_test: Object.fromEntries(
-      RANK_TESTS.map((t) => [
-        t,
-        {
-          rank: perTest[t].rank,
-          index: perTest[t].rankIndex,
-          passed_by_rank: perTest[t].passedByRank,
-        },
-      ])
-    ),
-    session_count: sessionCount,
-    mission_done_by_rank: missionDoneByRank,
-    next_checklist: next,
-  };
-
   // --- Comparisons vs previous snapshot -----------------------------------
   let comparisons: PlayerProfileData["comparisons"] | undefined = undefined;
   if (args.previousProfile?.data?.metrics) {
@@ -469,7 +300,7 @@ export function computePlayerProfile(args: {
   const test_progressions = computeTestProgressions(byName);
 
   return {
-    version: 2,
+    version: 3,
     computed_at: args.nowIso,
     sources: {
       tests_total: args.tests.length,
@@ -483,7 +314,6 @@ export function computePlayerProfile(args: {
     })),
     inputs,
     metrics,
-    ranks,
     comparisons,
     test_progressions,
   };

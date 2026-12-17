@@ -18,9 +18,7 @@ import {
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { getPlayerSessionStats } from "@/lib/playerIdentity";
 import { sql } from "@/db";
-import { getPlayerRank } from "@/lib/getPlayerRank";
 import { DashboardGoalSteps } from "./ui/DashboardGoalSteps";
-import { RankBreakdown } from "./ui/RankBreakdown";
 
 type ActiveGoalRow = {
   id: string;
@@ -186,7 +184,6 @@ export default async function PlayerDashboardPage(props: {
 
   const base = `/player/${playerId}`;
 
-  const rank = await getPlayerRank(crmPlayerId);
   const firstName = player.name.split(" ")[0];
 
   // Completed steps count for goal header
@@ -253,18 +250,6 @@ export default async function PlayerDashboardPage(props: {
           </div>
         ))}
       </div>
-
-      {/* Levels by test */}
-      <Link
-        href={`${base}/rank`}
-        className="group block rounded-3xl border border-gray-100 bg-white p-5 shadow-sm transition hover:border-emerald-200 hover:shadow-md"
-      >
-        <RankBreakdown rank={rank} />
-        <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-emerald-700">
-          See what&apos;s left to rank up
-          <ChevronRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-        </div>
-      </Link>
 
       {/* Active goal card */}
       {activeGoal ? (
@@ -452,16 +437,6 @@ export default async function PlayerDashboardPage(props: {
       {/* Bottom nav cards */}
       <div className="grid gap-3 sm:grid-cols-2">
         {[
-          {
-            icon: BarChart2,
-            href: `${base}/progress`,
-            title: "My Progress",
-            stat: testCount > 0 ? `${testCount} test${testCount !== 1 ? "s" : ""} recorded` : "No tests yet",
-            sub: lastTest ? `Last test: ${formatDate(lastTest)}` : "Tests are added by Coach David",
-            iconBg: "bg-blue-50",
-            iconColor: "text-blue-600",
-            border: "hover:border-blue-200",
-          },
           {
             icon: Target,
             href: `${base}/goals`,

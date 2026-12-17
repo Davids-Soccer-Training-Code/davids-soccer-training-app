@@ -3,7 +3,6 @@ import Image from "next/image";
 import { requireViewerPage } from "@/lib/requirePlayer";
 import { listAppPlayers, listPlayersForParent } from "@/lib/playerIdentity";
 import { sql } from "@/db";
-import { rankBannerGradient, type RankKey } from "@/lib/rankSystem";
 import Link from "next/link";
 import { ParentPortalHeader } from "@/app/ui/ParentPortalHeader";
 import { TrainingRequestButton } from "./ui/TrainingRequestButton";
@@ -135,17 +134,6 @@ export default async function PlayersPage({
       : await listPlayersForParent(viewer.crmParentId);
 
   const hasPrivatePackagePlayer = players.some((p) => p.inPrivates);
-
-  // Latest computed overall rank per player (for tinting the card banner).
-  const rankRows = (await sql`
-    SELECT DISTINCT ON (crm_player_id)
-      crm_player_id::text AS player_id,
-      data->'ranks'->'overall'->>'rank' AS rank
-    FROM player_profiles
-    WHERE crm_player_id IS NOT NULL
-    ORDER BY crm_player_id, computed_at DESC, created_at DESC
-  `) as unknown as Array<{ player_id: string; rank: string | null }>;
-  const rankByPlayer = new Map(rankRows.map((r) => [r.player_id, r.rank]));
 
   const groupSessions = (await sql`
     SELECT
@@ -288,8 +276,6 @@ export default async function PlayersPage({
             {players.map((p) => {
               const age = p.age;
               const initials = playerInitials(p.name);
-              const rankKey = (rankByPlayer.get(String(p.id)) ?? null) as RankKey | null;
-              const banner = rankKey ? rankBannerGradient(rankKey) : null;
 
               return (
                 <Link
@@ -297,21 +283,8 @@ export default async function PlayersPage({
                   href={`/player/${p.id}`}
                   className="group rounded-2xl border border-emerald-200 bg-white shadow-sm transition hover:border-emerald-300 hover:shadow-lg"
                 >
-                  {/* Banner with avatar — tinted by rank when available */}
-                  <div
-                    className={`relative h-20 rounded-t-2xl ${
-                      banner
-                        ? ""
-                        : "bg-linear-to-br from-emerald-500 to-emerald-700"
-                    }`}
-                    style={
-                      banner
-                        ? {
-                            backgroundImage: `linear-gradient(to bottom right, ${banner.from}, ${banner.to})`,
-                          }
-                        : undefined
-                    }
-                  >
+                  {/* Banner with avatar */}
+                  <div className="relative h-20 rounded-t-2xl bg-linear-to-br from-emerald-500 to-emerald-700">
                     <div className="absolute bottom-0 left-5 translate-y-1/2">
                       {p.photoUrl ? (
                         <Image
