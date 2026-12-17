@@ -74,7 +74,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ playerId: 
   const sizeBytes = isUpload ? optInt(body.sizeBytes, Number.MAX_SAFE_INTEGER) : null;
   const durationSeconds = isUpload ? optInt(body.durationSeconds, 2_147_483_647) : null;
 
-  // One guarded statement so two simultaneous submissions cannot both pass the quota.
+  // One guarded statement narrows the quota race, but under READ COMMITTED two
+  // truly concurrent inserts can still both pass the count check.
   const rows = (await sql`
     INSERT INTO player_film_submissions
       (crm_player_id, crm_package_id, title, notes, source, video_url, file_name, size_bytes, duration_seconds)

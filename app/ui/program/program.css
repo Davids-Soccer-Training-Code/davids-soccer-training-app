@@ -170,6 +170,8 @@
 .dst .pitch:before{position:absolute;left:50%;height:100%;width:1px;background:#c1dbbd6b;content:''}
 .dst .pitch:after{position:absolute;left:50%;top:50%;height:50%;aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #c1dbbd6b;border-radius:50%;content:''}
 .dst .play{width:45px;height:45px;background:#ffffffed;color:#008150;display:grid;place-items:center;border-radius:50%;position:relative;box-shadow:0 2px 9px #12392944}
+.dst .film-preview.empty{background:linear-gradient(135deg,#f0f9f3,#e1f2e7);color:#00865a}
+html.dark .dst .film-preview.empty{background:linear-gradient(135deg,#10241c,#143026);color:#4fd1a0}
 .dst .film-preview .type{position:absolute;bottom:11px;left:11px;color:white;background:#102f2b99;padding:5px 8px;border-radius:7px;font-size:10px}
 .dst .duration{position:absolute;bottom:11px;right:11px;color:white;background:#102f2b99;padding:5px 8px;border-radius:6px;font-size:10px}
 .dst .film-body{padding:16px}

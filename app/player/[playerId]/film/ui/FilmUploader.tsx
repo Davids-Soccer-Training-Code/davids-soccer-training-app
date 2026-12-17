@@ -103,7 +103,7 @@ export function FilmUploader({ playerId, remaining }: { playerId: string; remain
         if (!up) {
           const file = fileRef.current?.files?.[0];
           if (!file) throw new Error("Choose a video file.");
-          const type = file.type.startsWith("video/") ? file.type : file.type === "" ? extType(file.name) : null;
+          const type = file.type.startsWith("video/") ? file.type : extType(file.name);
           if (!type) throw new Error("Please choose a video file (MP4 or MOV works best).");
           const durationSeconds = await readDuration(file);
           const safeName = file.name.replace(/[^\w.-]/g, "-");

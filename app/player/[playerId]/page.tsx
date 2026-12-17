@@ -39,6 +39,9 @@ export default async function PlayerDashboardPage(props: {
   const firstName = player.name.split(" ")[0];
   const coach = pkg?.coach ?? "Your coach";
 
+  const remainingCount = pkg ? Math.max(0, pkg.usage.total - pkg.usage.completed) : 0;
+  const remainingLabel = `${remainingCount} ${remainingCount === 1 ? "session" : "sessions"} remaining`;
+
   const pastSessions = sessions.filter((x) => x.isPast);
   const lastSession = pastSessions.map((x) => x.localDate).sort().at(-1) ?? null;
 
@@ -119,14 +122,14 @@ export default async function PlayerDashboardPage(props: {
             </div>
             <h2>{pkg.config ? pkg.config.name : "Private training package"}</h2>
             <p>
-              {coach} · {pkg.usage.remaining} private sessions remaining
+              {coach} · {remainingLabel} private training
             </p>
           </div>
           <div className="hero-count">
             <Ring done={pkg.usage.completed} total={pkg.usage.total} />
             <div>
               <strong>{pkg.usage.completed} completed</strong>
-              <small>{pkg.usage.remaining} sessions remaining</small>
+              <small>{remainingLabel}</small>
             </div>
           </div>
         </div>
@@ -148,7 +151,7 @@ export default async function PlayerDashboardPage(props: {
             label="Private training"
             value={`${pkg.usage.completed} / ${pkg.usage.total}`}
             percent={pkg.usage.total > 0 ? (pkg.usage.completed / pkg.usage.total) * 100 : 0}
-            caption={`${pkg.usage.remaining} sessions remaining`}
+            caption={remainingLabel}
           />
         ) : (
           <Stat
@@ -190,7 +193,7 @@ export default async function PlayerDashboardPage(props: {
             icon={<Icon name="Video" />}
             tone="orange"
             label="Last session"
-            value={lastSession ?? "\u2014"}
+            value={lastSession ? formatDate(lastSession) : "\u2014"}
             percent={0}
             caption={lastSession ? "Most recent private session" : "No sessions yet"}
           />
@@ -240,7 +243,9 @@ export default async function PlayerDashboardPage(props: {
                       <div className="row spread">
                         <div className="test-val">{formatScore(c.latest.score, c.t.unit)}</div>
                         <span className="delta">
-                          <Icon name={c.change.improved ? "TrendingUp" : "TrendingDown"} size={13} />{" "}
+                          {c.change.improved === null ? null : (
+                            <Icon name={c.change.improved ? "TrendingUp" : "TrendingDown"} size={13} />
+                          )}{" "}
                           {c.change.label}
                         </span>
                       </div>

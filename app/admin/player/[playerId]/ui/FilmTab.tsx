@@ -223,7 +223,7 @@ function RespondForm({
           url = hadUpload; // keep the video already sent, just update the notes
         } else {
           if (!file) throw new Error("Choose a video file.");
-          const type = file.type.startsWith("video/") ? file.type : file.type === "" ? extType(file.name) : null;
+          const type = file.type.startsWith("video/") ? file.type : extType(file.name);
           if (!type) throw new Error("Please choose a video file (MP4 or MOV works best).");
           const safeName = file.name.replace(/[^\w.-]/g, "-");
           const blob = await upload(`film-responses/${playerId}/${safeName}`, file, {

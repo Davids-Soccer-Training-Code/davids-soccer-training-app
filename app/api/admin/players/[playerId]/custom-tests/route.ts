@@ -20,7 +20,8 @@ export async function POST(
   if (!parsed.ok) return new Response(parsed.error, { status: 400 });
   const t = parsed.value;
 
-  // Count and insert in one statement so two coaches can't both slip past the cap.
+  // Count and insert in one statement narrows the race on the cap, but under
+  // READ COMMITTED two concurrent requests can still both slip past it.
   const rows = (await sql`
     INSERT INTO player_custom_tests
       (crm_player_id, title, description, measure, unit, attempts, scoring, direction, target, sort_order)

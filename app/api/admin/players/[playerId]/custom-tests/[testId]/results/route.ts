@@ -36,6 +36,11 @@ export async function POST(
     RETURNING id
   `) as unknown as Array<{ id: string }>;
 
-  await closeDataReminders(crmPlayerId);
+  try {
+    await closeDataReminders(crmPlayerId);
+  } catch (e) {
+    // The result is already committed; a reminder hiccup must not fail the save.
+    console.error("closeDataReminders failed", e);
+  }
   return Response.json({ id: rows[0].id, score }, { status: 201 });
 }

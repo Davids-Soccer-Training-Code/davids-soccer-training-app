@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { sql } from "@/db";
 import {
@@ -99,6 +100,15 @@ type FilmDb = {
   status: "submitted" | "reviewed"; response_kind: "upload" | "youtube" | null; response_url: string | null;
   response_notes: string | null; submitted_date: string; reviewed_date: string | null;
 };
+
+// loadProgram only reads player.id and player.parentId, so a request-scoped
+// cache keyed on those primitives lets the layout and the page share one load.
+const loadProgramCached = cache((playerId: number, parentId: number | null) =>
+  loadProgram({ id: playerId, parentId } as Player),
+);
+export function loadProgramFor(player: Player): Promise<ProgramSnapshot> {
+  return loadProgramCached(player.id, player.parentId);
+}
 
 export async function loadProgram(player: Player): Promise<ProgramSnapshot> {
   const playerId = player.id;

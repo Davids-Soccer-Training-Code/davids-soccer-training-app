@@ -177,8 +177,7 @@ export default async function PlayerFilmPage(props: { params: Promise<{ playerId
             {placeholders.map((n) => (
               <section key={`open-${n}`} className="card film">
                 <div
-                  className="film-preview"
-                  style={{ background: "linear-gradient(135deg,#f0f9f3,#e1f2e7)", color: "#00865a" }}
+                  className="film-preview empty"
                 >
                   <div style={{ textAlign: "center" }}>
                     <Icon name="Film" size={39} />

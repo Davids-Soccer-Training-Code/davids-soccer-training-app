@@ -313,6 +313,12 @@ async function generateDataCollection(): Promise<number> {
       WHERE t.crm_player_id = m.crm_player_id
         AND t.test_date >= ((m.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     )
+      AND NOT EXISTS (
+      SELECT 1 FROM player_custom_test_results r
+      JOIN player_custom_tests ct ON ct.id = r.test_id
+      WHERE ct.crm_player_id = m.crm_player_id
+        AND r.result_date >= ((m.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
+    )
     ON CONFLICT (kind, crm_player_id, anchor) DO NOTHING
     RETURNING id
   `) as unknown as Array<{ id: string }>;
@@ -344,6 +350,11 @@ async function generateDataCollection(): Promise<number> {
       )
       AND NOT EXISTS (
       SELECT 1 FROM player_tests t WHERE t.crm_player_id = f.crm_player_id
+    )
+      AND NOT EXISTS (
+      SELECT 1 FROM player_custom_test_results r
+      JOIN player_custom_tests ct ON ct.id = r.test_id
+      WHERE ct.crm_player_id = f.crm_player_id
     )
     ON CONFLICT (kind, crm_player_id, anchor) DO NOTHING
     RETURNING id

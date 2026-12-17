@@ -37,7 +37,7 @@ const OPEN_SUBTREES = [
   "/admin/coach",
   // Coach Players links players to their full admin profile, so the profile —
   // and the APIs that page drives — are open to coaches too. This is the whole
-  // per-player editing surface (goals, missions, rank, points, reports…). The
+  // per-player editing surface (program overview, tests, reports, film, profile). The
   // /admin/players *list* stays owner-only, so a coach can only reach a player
   // they already found through their own roster.
   "/admin/player",

@@ -26,7 +26,7 @@ export default async function PlayerTrainingPage(props: {
   const history = [...sessions].reverse();
 
   const note = reports
-    .filter((r) => r.type === "blurb")
+    .filter((r) => r.type === "blurb" && typeof r.content?.text === "string" && r.content.text.trim() !== "")
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   const rawText = note?.content?.text;
   const noteText = typeof rawText === "string" ? rawText.trim() : "";

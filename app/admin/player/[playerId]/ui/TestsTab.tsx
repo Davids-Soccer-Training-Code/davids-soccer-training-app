@@ -411,7 +411,7 @@ function TestForm({
             id={`${idp}-attempts`} className="input" type="number" inputMode="numeric" min={1} max={20} step={1}
             value={attempts} onChange={(e) => setAttempts(e.target.value)} disabled={busy || locked} required
           />
-          {locked ? <span className="hint">Locked once results are recorded.</span> : null}
+          {locked ? <span className="hint">Locked once results are recorded. Retire and re-create the test to change it.</span> : null}
         </div>
         <div className="field">
           <span className="field-label">Scoring</span>
@@ -424,7 +424,7 @@ function TestForm({
             ]}
           />
           <span className="hint">{SCORING_HINT[scoring]}</span>
-          {locked ? <span className="hint">Locked once results are recorded.</span> : null}
+          {locked ? <span className="hint">Locked once results are recorded. Retire and re-create the test to change it.</span> : null}
         </div>
         <div className="field">
           <span className="field-label">Direction</span>
@@ -435,7 +435,7 @@ function TestForm({
               { value: "lower", label: "Lower is better" },
             ]}
           />
-          {locked ? <span className="hint">Locked once results are recorded.</span> : null}
+          {locked ? <span className="hint">Locked once results are recorded. Retire and re-create the test to change it.</span> : null}
         </div>
         <div className="field">
           <label className="field-label" htmlFor={`${idp}-target`}>Target (optional)</label>
