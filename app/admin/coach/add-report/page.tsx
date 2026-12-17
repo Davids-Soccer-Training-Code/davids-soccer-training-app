@@ -11,7 +11,7 @@ import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
-const TYPES: ReportType[] = ["blurb", "baseline", "progress"];
+const TYPES: ReportType[] = ["blurb", "baseline", "progress", "final"];
 
 export default async function AddReportPage({
   searchParams,

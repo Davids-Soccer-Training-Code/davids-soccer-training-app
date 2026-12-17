@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import "@/app/ui/program/program.css";
 import { useReminderReturn } from "@/lib/useReminderReturn";
 import {
   BASELINE_FIELDS,
+  BASELINE_LIST_FIELDS,
   PROGRESS_SKILLS,
   PROGRESS_SUMMARY_FIELDS,
   REPORT_LABEL,
@@ -15,9 +17,52 @@ import {
 
 export type { ReportType };
 
-const INPUT =
-  "mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-emerald-400";
-const LABEL = "text-xs font-semibold uppercase tracking-widest text-gray-400";
+export type ExistingReport = {
+  id: string;
+  type: ReportType;
+  title: string;
+  date: string;
+  content: Record<string, unknown>;
+};
+
+// Today in Arizona, where the coaching happens — not UTC, which is already
+// tomorrow every evening.
+function arizonaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Phoenix",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+const usesProgressFields = (t: ReportType) => t === "progress" || t === "final";
+
+// Stored content -> the flat draft the form edits: list fields become one item
+// per line, ratings become the select's string value.
+function draftFromStored(type: ReportType, content: Record<string, unknown>): Record<string, unknown> {
+  const draft: Record<string, unknown> = { ...content };
+  if (type === "baseline") {
+    for (const key of BASELINE_LIST_FIELDS) {
+      const v = content[key];
+      if (Array.isArray(v)) draft[key] = v.map((x) => String(x ?? "")).join("\n");
+    }
+  }
+  if (usesProgressFields(type)) {
+    for (const s of PROGRESS_SKILLS) {
+      const area = content[s.key];
+      if (area && typeof area === "object" && !Array.isArray(area)) {
+        const a = area as Record<string, unknown>;
+        draft[s.key] = {
+          ...a,
+          rating: a.rating === undefined || a.rating === null ? "" : String(a.rating),
+          notes: typeof a.notes === "string" ? a.notes : "",
+        };
+      }
+    }
+  }
+  return draft;
+}
 
 export function AddReportForm({
   playerId,
@@ -25,6 +70,9 @@ export function AddReportForm({
   initialType,
   reminderId,
   coach,
+  existing,
+  onDone,
+  today,
 }: {
   playerId: string;
   playerName: string;
@@ -33,18 +81,26 @@ export function AddReportForm({
   // coach's list. Null when the form was opened directly.
   reminderId: string | null;
   coach: string | null;
+  // Edit mode: start from this report and PATCH it instead of creating one.
+  existing?: ExistingReport;
+  // Called after a successful save instead of the reminder trip / saved panel.
+  onDone?: () => void;
+  // Default date for a new report (YYYY-MM-DD). Falls back to today in Arizona.
+  today?: string;
 }) {
   const router = useRouter();
   const back = useReminderReturn(reminderId, coach);
-  const [type, setType] = useState<ReportType>(initialType);
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  // Kept flat and per-type, then normalized on save — same draft shape the
-  // admin profile form uses.
-  const [content, setContent] = useState<Record<string, unknown>>({});
+  const [type, setType] = useState<ReportType>(existing?.type ?? initialType);
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [date, setDate] = useState(() => existing?.date ?? today ?? arizonaToday());
+  // Kept flat and per-type, then normalized on save.
+  const [content, setContent] = useState<Record<string, unknown>>(() =>
+    existing ? draftFromStored(existing.type, existing.content) : {},
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const idp = existing ? `rep-${existing.id}` : "rep-new";
 
   const set = (key: string, value: unknown) =>
     setContent((prev) => ({ ...prev, [key]: value }));
@@ -72,11 +128,14 @@ export function AddReportForm({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/players/${playerId}/coaching-reports`, {
-        method: "POST",
+      const url = existing
+        ? `/api/admin/players/${playerId}/coaching-reports/${existing.id}`
+        : `/api/admin/players/${playerId}/coaching-reports`;
+      const res = await fetch(url, {
+        method: existing ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          type,
+          ...(existing ? {} : { type }),
           title: title.trim() || REPORT_LABEL[type],
           report_date: date,
           content: normalizeReportContentForSave(type, content),
@@ -84,6 +143,10 @@ export function AddReportForm({
       });
       if (!res.ok) {
         setError((await res.text()) || "Could not save the report.");
+        return;
+      }
+      if (onDone) {
+        onDone();
         return;
       }
       // Straight back to the reminders list when a reminder sent them here —
@@ -104,157 +167,165 @@ export function AddReportForm({
 
   if (saved) {
     return (
-      <div className="rounded-3xl border border-emerald-200 bg-white p-6 text-center shadow-sm">
-        <p className="text-sm font-semibold text-gray-900">
-          {REPORT_LABEL[type]} saved for {playerName}.
-        </p>
-        <p className="mt-1 text-sm text-gray-600">
-          It&apos;s on their profile now, and the reminder will clear itself.
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setSaved(false);
-            setTitle("");
-            setContent({});
-          }}
-          className="mt-4 rounded-xl border border-emerald-200 px-4 py-2 text-sm font-semibold text-emerald-700"
-        >
-          Write another
-        </button>
+      <div className="dst">
+        <div className="card" style={{ textAlign: "center" }}>
+          <h2>
+            {REPORT_LABEL[type]} saved for {playerName}.
+          </h2>
+          <p className="subtle" style={{ marginTop: 6 }}>
+            It&apos;s on their profile now, and the reminder will clear itself.
+          </p>
+          <button
+            type="button"
+            className="btn"
+            style={{ marginTop: 14 }}
+            onClick={() => {
+              setSaved(false);
+              setTitle("");
+              setContent({});
+            }}
+          >
+            Write another
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm"
-    >
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(REPORT_LABEL) as ReportType[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => switchType(t)}
-            className={
-              t === type
-                ? "rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
-                : "rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600"
-            }
-          >
-            {REPORT_LABEL[t]}
-          </button>
-        ))}
-      </div>
+    <div className="dst">
+      <form onSubmit={submit} className="card">
+        {existing ? (
+          <h2>Edit {REPORT_LABEL[type]}</h2>
+        ) : (
+          <div className="seg" role="group" aria-label="Report type">
+            {(Object.keys(REPORT_LABEL) as ReportType[]).map((t) => (
+              <button key={t} type="button" aria-pressed={t === type} onClick={() => switchType(t)} disabled={busy}>
+                {REPORT_LABEL[t]}
+              </button>
+            ))}
+          </div>
+        )}
 
-      {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          {error}
-        </div>
-      )}
+        <div className="form-grid" style={{ marginTop: 16 }}>
+          <div className="field">
+            <label className="field-label" htmlFor={`${idp}-title`}>Title</label>
+            <input
+              id={`${idp}-title`}
+              className="input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={REPORT_LABEL[type]}
+              disabled={busy}
+            />
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor={`${idp}-date`}>Date</label>
+            <input
+              id={`${idp}-date`}
+              className="input"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              disabled={busy}
+            />
+          </div>
 
-      <label className="mt-5 block">
-        <span className={LABEL}>Title</span>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder={REPORT_LABEL[type]}
-          className={INPUT}
-        />
-      </label>
-
-      <label className="mt-4 block">
-        <span className={LABEL}>Date</span>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className={INPUT}
-        />
-      </label>
-
-      {type === "blurb" && (
-        <label className="mt-4 block">
-          <span className={LABEL}>Note</span>
-          <textarea
-            value={String(content.text ?? "")}
-            onChange={(e) => set("text", e.target.value)}
-            rows={6}
-            autoFocus
-            placeholder="What happened, what to work on next…"
-            className={INPUT}
-          />
-        </label>
-      )}
-
-      {type === "baseline" && (
-        <div className="mt-4 space-y-3">
-          {BASELINE_FIELDS.map((f) => (
-            <label key={f.key} className="block">
-              <span className="mb-1 block text-xs text-gray-500">{f.label}</span>
+          {type === "blurb" && (
+            <div className="field full">
+              <label className="field-label" htmlFor={`${idp}-text`}>Note</label>
               <textarea
-                value={String(content[f.key] ?? "")}
-                onChange={(e) => set(f.key, e.target.value)}
-                rows={f.rows}
-                className="w-full resize-y rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-emerald-400"
+                id={`${idp}-text`}
+                className="input"
+                value={String(content.text ?? "")}
+                onChange={(e) => set("text", e.target.value)}
+                rows={6}
+                autoFocus={!existing}
+                placeholder="What happened, what to work on next…"
+                disabled={busy}
               />
-            </label>
-          ))}
-        </div>
-      )}
+            </div>
+          )}
 
-      {type === "progress" && (
-        <div className="mt-4 space-y-3">
-          {PROGRESS_SKILLS.map((s) => {
-            const area = (content[s.key] as Record<string, string>) ?? {};
-            return (
-              <div key={s.key} className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
-                <div className="mb-2 text-xs font-semibold text-gray-700">{s.label}</div>
-                <div className="grid gap-2 sm:grid-cols-[110px_1fr]">
-                  <select
-                    value={area.rating ?? ""}
-                    onChange={(e) => setSkill(s.key, "rating", e.target.value)}
-                    className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 outline-none"
-                  >
-                    <option value="">— Rating —</option>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    value={area.notes ?? ""}
-                    onChange={(e) => setSkill(s.key, "notes", e.target.value)}
-                    placeholder="Coach notes…"
-                    className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 outline-none"
+          {type === "baseline" &&
+            BASELINE_FIELDS.map((f) => (
+              <div key={f.key} className="field full">
+                <label className="field-label" htmlFor={`${idp}-${f.key}`}>{f.label}</label>
+                <textarea
+                  id={`${idp}-${f.key}`}
+                  className="input"
+                  value={String(content[f.key] ?? "")}
+                  onChange={(e) => set(f.key, e.target.value)}
+                  rows={f.rows}
+                  disabled={busy}
+                />
+              </div>
+            ))}
+
+          {usesProgressFields(type) && (
+            <>
+              {PROGRESS_SKILLS.map((s) => {
+                const area = (content[s.key] as Record<string, string>) ?? {};
+                return (
+                  <div key={s.key} className="field full inset" style={{ marginTop: 0 }}>
+                    <span className="field-label">{s.label}</span>
+                    <div className="row" style={{ alignItems: "stretch" }}>
+                      <select
+                        aria-label={`${s.label} rating`}
+                        className="input"
+                        style={{ width: 120, flexShrink: 0 }}
+                        value={area.rating ?? ""}
+                        onChange={(e) => setSkill(s.key, "rating", e.target.value)}
+                        disabled={busy}
+                      >
+                        <option value="">Rating</option>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>
+                            {n} / 5
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        aria-label={`${s.label} notes`}
+                        className="input"
+                        value={area.notes ?? ""}
+                        onChange={(e) => setSkill(s.key, "notes", e.target.value)}
+                        placeholder="Coach notes…"
+                        disabled={busy}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              {PROGRESS_SUMMARY_FIELDS.map((f) => (
+                <div key={f.key} className="field full">
+                  <label className="field-label" htmlFor={`${idp}-${f.key}`}>{f.label}</label>
+                  <textarea
+                    id={`${idp}-${f.key}`}
+                    className="input"
+                    value={String(content[f.key] ?? "")}
+                    onChange={(e) => set(f.key, e.target.value)}
+                    rows={2}
+                    disabled={busy}
                   />
                 </div>
-              </div>
-            );
-          })}
-          {PROGRESS_SUMMARY_FIELDS.map((f) => (
-            <label key={f.key} className="block">
-              <span className="mb-1 block text-xs text-gray-500">{f.label}</span>
-              <textarea
-                value={String(content[f.key] ?? "")}
-                onChange={(e) => set(f.key, e.target.value)}
-                rows={2}
-                className="w-full resize-y rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-emerald-400"
-              />
-            </label>
-          ))}
+              ))}
+            </>
+          )}
         </div>
-      )}
 
-      <button
-        type="submit"
-        disabled={busy || !hasContent}
-        className="mt-5 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-      >
-        {busy ? "Saving…" : `Save ${REPORT_LABEL[type]}`}
-      </button>
-    </form>
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="form-actions">
+          <button type="submit" className="btn primary" disabled={busy || !hasContent}>
+            {busy ? "Saving…" : existing ? "Save changes" : `Save ${REPORT_LABEL[type]}`}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
