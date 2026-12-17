@@ -6,7 +6,7 @@ import "@/app/ui/program/program.css";
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { SignOutButton } from "@/app/ui/SignOutButton";
 import { ChatWrapper } from "@/app/player/[playerId]/ui/ChatWrapper";
-import { loadProgram } from "@/lib/program/data";
+import { loadProgramFor } from "@/lib/program/data";
 import { PlayerSidebar } from "@/app/player/[playerId]/ui/PlayerSidebar";
 
 function playerInitials(name: string) {
@@ -28,7 +28,7 @@ export default async function PlayerLayout({
   const { playerId } = await params;
   const { player } = await requirePlayerPage(playerId);
 
-  const snap = await loadProgram(player);
+  const snap = await loadProgramFor(player);
   const program = snap.pkg?.config
     ? { name: snap.pkg.config.name, total: snap.pkg.usage.total }
     : null;

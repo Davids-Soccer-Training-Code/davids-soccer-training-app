@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight, AlertCircle } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
-import { loadProgram } from "@/lib/program/data";
+import { loadProgramFor } from "@/lib/program/data";
 import { changeFromBaseline, formatScore, type ReportKind } from "@/lib/program/rules";
 import { Calendar } from "@/app/ui/program/Calendar";
 import { Icon } from "@/app/ui/program/Icon";
@@ -24,7 +24,7 @@ export default async function PlayerDashboardPage(props: {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
 
-  const snap = await loadProgram(player);
+  const snap = await loadProgramFor(player);
   const { pkg, sessions, tests, reports, events, focus, filmUsed, filmAllowance } = snap;
   const today = snap.todayLocal;
 
@@ -122,7 +122,7 @@ export default async function PlayerDashboardPage(props: {
             </div>
             <h2>{pkg.config ? pkg.config.name : "Private training package"}</h2>
             <p>
-              {coach} · {remainingLabel} private training
+              {coach} · {remainingCount} private {remainingCount === 1 ? "session" : "sessions"} remaining
             </p>
           </div>
           <div className="hero-count">

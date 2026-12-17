@@ -1,5 +1,5 @@
 import { requirePlayerPage } from "@/lib/requirePlayer";
-import { loadProgram, type FilmRow } from "@/lib/program/data";
+import { loadProgramFor, type FilmRow } from "@/lib/program/data";
 import { parseYouTubeId } from "@/lib/program/rules";
 import { Icon } from "@/app/ui/program/Icon";
 import { PageTop, Pill, SectionHead, shortDate } from "@/app/ui/program/bits";
@@ -124,7 +124,7 @@ function FilmCard({ f, coach }: { f: FilmRow; coach: string }) {
 export default async function PlayerFilmPage(props: { params: Promise<{ playerId: string }> }) {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
-  const snap = await loadProgram(player);
+  const snap = await loadProgramFor(player);
   const { film, filmAllowance, filmUsed, focus } = snap;
   const coach = snap.pkg?.coach ?? "Your coach";
   const remaining = Math.max(0, filmAllowance - filmUsed);

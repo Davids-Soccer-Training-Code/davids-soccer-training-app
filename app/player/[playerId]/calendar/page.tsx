@@ -1,5 +1,5 @@
 import { requirePlayerPage } from "@/lib/requirePlayer";
-import { loadProgram } from "@/lib/program/data";
+import { loadProgramFor } from "@/lib/program/data";
 import { CalendarWithAgenda } from "@/app/ui/program/Calendar";
 import { PageTop } from "@/app/ui/program/bits";
 
@@ -8,7 +8,7 @@ export default async function PlayerCalendarPage(props: {
 }) {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
-  const snap = await loadProgram(player);
+  const snap = await loadProgramFor(player);
 
   return (
     <div>

@@ -1,5 +1,5 @@
 import { requirePlayerPage } from "@/lib/requirePlayer";
-import { loadProgram, type ReportRow } from "@/lib/program/data";
+import { loadProgramFor, type ReportRow } from "@/lib/program/data";
 import { Icon } from "@/app/ui/program/Icon";
 import { PageTop, Pill, SectionHead } from "@/app/ui/program/bits";
 import { type ReportKind } from "@/lib/program/rules";
@@ -138,7 +138,7 @@ export default async function PlayerReviewsPage(props: {
 }) {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
-  const snap = await loadProgram(player);
+  const snap = await loadProgramFor(player);
   const coach = snap.pkg?.coach ?? "Your coach";
 
   const newestFirst = [...snap.reports].sort((a, b) => b.date.localeCompare(a.date));

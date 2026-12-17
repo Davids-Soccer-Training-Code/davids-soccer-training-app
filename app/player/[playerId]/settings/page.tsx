@@ -1,7 +1,7 @@
 import { Settings } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
-import { loadProgram } from "@/lib/program/data";
+import { loadProgramFor } from "@/lib/program/data";
 import { PlayerEditor } from "@/app/player/[playerId]/ui/PlayerEditor";
 import { ThemeToggle } from "@/app/components/theme/ThemeToggle";
 import { Icon } from "@/app/ui/program/Icon";
@@ -12,7 +12,7 @@ export default async function PlayerSettingsPage(props: {
 }) {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
-  const snap = await loadProgram(player);
+  const snap = await loadProgramFor(player);
   const { pkg, filmAllowance, filmUsed } = snap;
 
   const programName = pkg?.config?.name ?? (pkg ? "Private training package" : "None");

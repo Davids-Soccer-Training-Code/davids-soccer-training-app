@@ -1,5 +1,5 @@
 import { requirePlayerPage } from "@/lib/requirePlayer";
-import { loadProgram } from "@/lib/program/data";
+import { loadProgramFor } from "@/lib/program/data";
 import { Icon } from "@/app/ui/program/Icon";
 import { PageTop, Pill, SectionHead } from "@/app/ui/program/bits";
 import { TestChart } from "@/app/ui/program/TestChart";
@@ -18,7 +18,7 @@ export default async function PlayerProgressPage(props: {
 }) {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
-  const snap = await loadProgram(player);
+  const snap = await loadProgramFor(player);
   const { tests, focus } = snap;
   const coach = snap.pkg?.coach ?? "Your coach";
 
