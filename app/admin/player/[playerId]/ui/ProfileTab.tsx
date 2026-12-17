@@ -21,6 +21,14 @@ type Draft = {
   in_privates: boolean;
 };
 
+function isHttpsUrl(v: string): boolean {
+  try {
+    return new URL(v).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function fromPlayer(p: AdminPlayer): Draft {
   return {
     position: p.position ?? "",
@@ -73,8 +81,13 @@ export function ProfileTab({ player, crmContactUrl }: { player: AdminPlayer; crm
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (busy || uploading) return;
-    setBusy(true);
     setError(null);
+    const photo = draft.photo_url.trim();
+    if (photo && !isHttpsUrl(photo)) {
+      setError("Photo must be an https:// link, or empty. Use Upload to add one.");
+      return;
+    }
+    setBusy(true);
     try {
       await adminFetch(`/api/admin/players/${player.id}`, {
         method: "PATCH",
@@ -84,7 +97,7 @@ export function ProfileTab({ player, crmContactUrl }: { player: AdminPlayer; crm
           dominant_foot: draft.dominant_foot,
           shirt_size: draft.shirt_size,
           location: draft.location,
-          photo_url: draft.photo_url,
+          photo_url: photo,
           in_privates: draft.in_privates,
         }),
       });
@@ -144,7 +157,7 @@ export function ProfileTab({ player, crmContactUrl }: { player: AdminPlayer; crm
                 // eslint-disable-next-line @next/next/no-img-element -- any URL the coach typed
                 <img className="avatar" src={draft.photo_url} alt="" />
               ) : null}
-              <input id="pf-photo" className="input" type="url" value={draft.photo_url} disabled={locked}
+              <input id="pf-photo" className="input" type="text" inputMode="url" value={draft.photo_url} disabled={locked}
                 onChange={(e) => set("photo_url", e.target.value)} placeholder="https://" />
               <label className="btn" style={{ flexShrink: 0, cursor: locked ? "not-allowed" : "pointer" }}>
                 <Icon name="UploadCloud" size={15} /> {uploading ? "Uploading…" : "Upload"}

@@ -328,3 +328,4 @@ html.dark .dst .inset{background:#10161c;border-color:var(--border)}
 html.dark .dst .btn.danger{color:#f2a79c;border-color:#5a2a24}
 html.dark .dst .btn.danger:hover{background:#2a1513}
 html.dark .dst .avatar{border-color:#1d3a2e}
+.dst .seg button:disabled{cursor:not-allowed;opacity:.6}

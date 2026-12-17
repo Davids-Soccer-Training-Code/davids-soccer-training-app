@@ -194,9 +194,13 @@ export function AddReportForm({
 
   return (
     <div className="dst">
-      <form onSubmit={submit} className="card">
-        {existing ? (
-          <h2>Edit {REPORT_LABEL[type]}</h2>
+      {/* Embedded (onDone): the host page chose the type and supplies the
+          card, so no picker and no second border. */}
+      <form onSubmit={submit} className={onDone ? undefined : "card"}>
+        {existing || onDone ? (
+          <h2 style={{ fontSize: 15, fontWeight: 690, margin: 0 }}>
+            {existing ? `Edit ${REPORT_LABEL[type]}` : `New ${REPORT_LABEL[type]}`}
+          </h2>
         ) : (
           <div className="seg" role="group" aria-label="Report type">
             {(Object.keys(REPORT_LABEL) as ReportType[]).map((t) => (

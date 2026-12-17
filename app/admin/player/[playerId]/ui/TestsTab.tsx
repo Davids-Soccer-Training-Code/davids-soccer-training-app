@@ -331,7 +331,8 @@ function TestForm({
   const [description, setDescription] = useState(existing?.description ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const attemptsLocked = Boolean(existing && existing.results.length > 0);
+  // Stored scores were computed with these, so they can't change once results exist.
+  const locked = Boolean(existing && existing.results.length > 0);
   const idp = existing ? `t-${existing.id}` : "t-new";
 
   async function submit(e: React.FormEvent) {
@@ -408,14 +409,14 @@ function TestForm({
           <label className="field-label" htmlFor={`${idp}-attempts`}>Attempts per test day</label>
           <input
             id={`${idp}-attempts`} className="input" type="number" inputMode="numeric" min={1} max={20} step={1}
-            value={attempts} onChange={(e) => setAttempts(e.target.value)} disabled={busy || attemptsLocked} required
+            value={attempts} onChange={(e) => setAttempts(e.target.value)} disabled={busy || locked} required
           />
-          {attemptsLocked ? <span className="hint">Locked once results are recorded.</span> : null}
+          {locked ? <span className="hint">Locked once results are recorded.</span> : null}
         </div>
         <div className="field">
           <span className="field-label">Scoring</span>
           <Segmented
-            label="Scoring" value={scoring} onChange={setScoring} disabled={busy}
+            label="Scoring" value={scoring} onChange={setScoring} disabled={busy || locked}
             options={[
               { value: "best", label: "Best" },
               { value: "average", label: "Average" },
@@ -423,16 +424,18 @@ function TestForm({
             ]}
           />
           <span className="hint">{SCORING_HINT[scoring]}</span>
+          {locked ? <span className="hint">Locked once results are recorded.</span> : null}
         </div>
         <div className="field">
           <span className="field-label">Direction</span>
           <Segmented
-            label="Direction" value={direction} onChange={setDirection} disabled={busy}
+            label="Direction" value={direction} onChange={setDirection} disabled={busy || locked}
             options={[
               { value: "higher", label: "Higher is better" },
               { value: "lower", label: "Lower is better" },
             ]}
           />
+          {locked ? <span className="hint">Locked once results are recorded.</span> : null}
         </div>
         <div className="field">
           <label className="field-label" htmlFor={`${idp}-target`}>Target (optional)</label>

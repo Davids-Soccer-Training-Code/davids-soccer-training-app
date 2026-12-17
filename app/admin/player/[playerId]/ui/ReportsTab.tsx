@@ -87,9 +87,9 @@ export function ReportsTab({
           ))}
         </div>
         {open?.mode === "new" && (
-          <div style={{ marginTop: 14 }}>
+          <div className="inset">
             <div className="row spread" style={{ marginBottom: 8 }}>
-              <span className="subtle">New report for {playerName}</span>
+              <span className="subtle">For {playerName}</span>
               <button type="button" className="btn small" onClick={() => setOpen(null)}>
                 Cancel
               </button>
@@ -151,7 +151,7 @@ export function ReportsTab({
                     <div className="form-error" role="alert">{rowError.message}</div>
                   )}
                   {editing && (
-                    <div style={{ marginTop: 12 }}>
+                    <div className="inset">
                       <div className="row spread" style={{ marginBottom: 8 }}>
                         <span className="subtle">Editing</span>
                         <button type="button" className="btn small" onClick={() => setOpen(null)}>
