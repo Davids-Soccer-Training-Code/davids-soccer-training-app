@@ -258,8 +258,8 @@ export function PlayerEditor(props: { player: Player }) {
             className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
           >
             <option value="">Choose…</option>
-            <option value="male">Boy</option>
-            <option value="female">Girl</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
           </select>
         </label>
         <Field
