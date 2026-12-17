@@ -1195,7 +1195,9 @@ export default function AdminPlayerClient(props: {
                   Testing evaluations
                 </div>
                 <p className="mt-1 text-sm text-gray-600">
-                  Create a test entry for this player.
+                  {TEST_DEFINITIONS.length === 0
+                    ? "No tests are defined right now. The old tests were retired."
+                    : "Create a test entry for this player."}
                 </p>
                 <div className="mt-5 grid gap-4">
                   <div className="space-y-1.5">
@@ -1213,7 +1215,6 @@ export default function AdminPlayerClient(props: {
                       {TEST_DEFINITIONS.map((t) => (
                         <option key={t.id} value={t.name}>
                           {t.name}
-                          {t.isRankTest ? " — rank test" : ""}
                         </option>
                       ))}
                     </select>

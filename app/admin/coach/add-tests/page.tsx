@@ -46,14 +46,18 @@ export default async function AddTestsPage({
           </Link>
         </div>
 
-        {target ? (
+        {TEST_DEFINITIONS.length === 0 ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+            <p className="font-semibold">No tests are defined right now.</p>
+            <p className="mt-1">The old tests were retired. New ones will show up here once they are added.</p>
+          </div>
+        ) : target ? (
           <AddTestsForm
             playerId={String(target.id)}
             playerName={target.name}
             definitions={TEST_DEFINITIONS.map((d) => ({
               id: d.id,
               name: d.name,
-              isRankTest: Boolean(d.isRankTest),
               fields: d.fields,
             }))}
           />

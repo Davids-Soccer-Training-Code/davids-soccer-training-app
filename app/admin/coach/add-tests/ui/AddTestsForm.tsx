@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 
 type Field = { key: string; label: string; type: "number" | "text" };
-type Definition = { id: string; name: string; isRankTest: boolean; fields: Field[] };
+type Definition = { id: string; name: string; fields: Field[] };
 
 // Saving a test stores the raw numbers; the derived stats on the player's
 // profile only move when a new snapshot is computed. Tracking "saved but not
@@ -139,7 +139,6 @@ export function AddTestsForm({
             {definitions.map((d) => (
               <option key={d.id} value={d.name}>
                 {d.name}
-                {d.isRankTest ? " (rank test)" : ""}
               </option>
             ))}
           </select>
