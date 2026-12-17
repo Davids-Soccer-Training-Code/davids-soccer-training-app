@@ -4,8 +4,14 @@
 // already copied is only re-verified, never overwritten.
 //
 // Usage: node scripts/archive-legacy-identity.mjs
-import { neon } from "@neondatabase/serverless";
+//   --refresh   drop and re-copy every legacy table in ONE transaction, verify
+//               row counts against public, commit only if all match (production
+//               write; run at cutover).
+//   --dry-run   with --refresh: print the statements and current public counts,
+//               write nothing (read-only count queries only).
+import { neon, neonConfig, Pool } from "@neondatabase/serverless";
 import dotenv from "dotenv";
+import ws from "ws";
 
 dotenv.config({ path: ".env.local", quiet: true });
 dotenv.config({ quiet: true });
@@ -45,6 +51,10 @@ export const LEGACY_TABLES = [
   "points_tier_levels",
 ];
 
+const args = new Set(process.argv.slice(2));
+const REFRESH = args.has("--refresh");
+const DRY_RUN = args.has("--dry-run");
+
 const sql = neon(process.env.DATABASE_URL);
 
 async function count(schema, table) {
@@ -59,6 +69,82 @@ async function legacyExists(table) {
     WHERE table_schema = 'legacy' AND table_name = ${table}
   `;
   return rows.length > 0;
+}
+
+// Identifiers come only from LEGACY_TABLES, never from input.
+function refreshStatements(table) {
+  return [
+    `DROP TABLE IF EXISTS legacy."${table}"`,
+    `CREATE TABLE legacy."${table}" AS SELECT * FROM public."${table}"`,
+  ];
+}
+
+async function dryRun() {
+  console.log("DRY RUN: nothing is written. Statements --refresh would run in one transaction:\n");
+  console.log("BEGIN ISOLATION LEVEL REPEATABLE READ;");
+  console.log("CREATE SCHEMA IF NOT EXISTS legacy;");
+  for (const table of LEGACY_TABLES) {
+    for (const stmt of refreshStatements(table)) console.log(`${stmt};`);
+  }
+  console.log("-- then compare count(*) of public vs legacy per table; COMMIT only if all match, else ROLLBACK (exit 1)\n");
+  console.log("Current public row counts (read-only):");
+  for (const table of LEGACY_TABLES) {
+    console.log(`  ${table.padEnd(32)} public=${await count("public", table)}`);
+  }
+  console.log(`\n${LEGACY_TABLES.length} tables listed. No changes made.`);
+}
+
+async function refresh() {
+  neonConfig.webSocketConstructor = ws;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const client = await pool.connect();
+  let committed = false;
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+    await client.query("CREATE SCHEMA IF NOT EXISTS legacy");
+    for (const table of LEGACY_TABLES) {
+      for (const stmt of refreshStatements(table)) await client.query(stmt);
+    }
+    let failed = false;
+    for (const table of LEGACY_TABLES) {
+      const [a, b] = await Promise.all([
+        client.query(`SELECT count(*)::int AS n FROM public."${table}"`),
+        client.query(`SELECT count(*)::int AS n FROM legacy."${table}"`),
+      ]);
+      const src = a.rows[0].n;
+      const dst = b.rows[0].n;
+      const ok = src === dst;
+      if (!ok) failed = true;
+      console.log(`${ok ? "ok  " : "DIFF"} ${table.padEnd(32)} public=${src} legacy=${dst}`);
+    }
+    if (failed) {
+      console.error("\nRow counts differ after re-copy. Rolling back; legacy is unchanged.");
+      return false;
+    }
+    await client.query("COMMIT");
+    committed = true;
+    console.log("\nAll tables re-copied and committed.");
+    return true;
+  } catch (err) {
+    console.error(`\nRefresh failed: ${err.message}. Rolling back.`);
+    return false;
+  } finally {
+    if (!committed) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {}
+    }
+    client.release();
+    await pool.end();
+  }
+}
+
+if (DRY_RUN) {
+  await dryRun();
+  process.exit(0);
+}
+if (REFRESH) {
+  process.exit((await refresh()) ? 0 : 1);
 }
 
 await sql`CREATE SCHEMA IF NOT EXISTS legacy`;
