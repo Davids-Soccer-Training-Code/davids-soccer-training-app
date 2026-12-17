@@ -5,7 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  CalendarDays,
+  CalendarCheck,
+  ChartNoAxesCombined,
+  ClipboardList,
+  Video,
   Settings,
+  ExternalLink,
   Menu,
   X,
 } from "lucide-react";
@@ -16,15 +22,28 @@ const ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { label: "Dashboard", path: "", icon: LayoutDashboard },
+  { label: "Calendar", path: "/calendar", icon: CalendarDays },
+  { label: "Private Training", path: "/training", icon: CalendarCheck },
+  { label: "Testing & Progress", path: "/progress", icon: ChartNoAxesCombined },
+  { label: "Development Reviews", path: "/reviews", icon: ClipboardList },
+  { label: "Film Analysis", path: "/film", icon: Video },
   { label: "Settings", path: "/settings", icon: Settings },
 ];
 
 interface PlayerSidebarProps {
   playerId: string;
   mobile?: boolean;
+  program?: { name: string; total: number } | null;
 }
 
-export function PlayerSidebar({ playerId, mobile }: PlayerSidebarProps) {
+const ONLINE_URL = "https://online.davidsoccertraining.com";
+
+function isItemActive(pathname: string, base: string, path: string) {
+  const href = `${base}${path}`;
+  return path === "" ? pathname === base : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function PlayerSidebar({ playerId, mobile, program }: PlayerSidebarProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const base = `/player/${playerId}`;
@@ -92,8 +111,7 @@ export function PlayerSidebar({ playerId, mobile }: PlayerSidebarProps) {
           <nav className="flex flex-col gap-1 p-3">
             {ITEMS.map(({ label, path, icon: Icon }) => {
               const href = `${base}${path}`;
-              const isActive =
-                path === "" ? pathname === base : pathname === href;
+              const isActive = isItemActive(pathname, base, path);
               return (
                 <Link
                   key={href}
@@ -111,6 +129,15 @@ export function PlayerSidebar({ playerId, mobile }: PlayerSidebarProps) {
                 </Link>
               );
             })}
+            <a
+              href={ONLINE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-100"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0 text-emerald-500" />
+              DST Online
+            </a>
           </nav>
         </div>
       </>
@@ -122,8 +149,7 @@ export function PlayerSidebar({ playerId, mobile }: PlayerSidebarProps) {
     <nav className="flex flex-col gap-1.5">
       {ITEMS.map(({ label, path, icon: Icon }) => {
         const href = `${base}${path}`;
-        const isActive =
-          path === "" ? pathname === base : pathname === href;
+        const isActive = isItemActive(pathname, base, path);
         return (
           <Link
             key={href}
@@ -141,6 +167,23 @@ export function PlayerSidebar({ playerId, mobile }: PlayerSidebarProps) {
           </Link>
         );
       })}
+      <a
+        href={ONLINE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-white px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:border-emerald-200 hover:bg-emerald-50"
+      >
+        <ExternalLink className="h-4 w-4 shrink-0 text-emerald-500" />
+        DST Online
+      </a>
+      {program && (
+        <div className="mt-3 border-t border-emerald-100 px-2 pt-3">
+          <div className="text-xs font-semibold text-gray-700">{program.name}</div>
+          <div className="text-xs text-gray-400">
+            {program.total} private training sessions
+          </div>
+        </div>
+      )}
     </nav>
   );
 }

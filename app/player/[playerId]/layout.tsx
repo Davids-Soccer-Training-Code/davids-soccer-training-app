@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
+import "@/app/ui/program/program.css";
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { SignOutButton } from "@/app/ui/SignOutButton";
 import { ChatWrapper } from "@/app/player/[playerId]/ui/ChatWrapper";
+import { loadProgram } from "@/lib/program/data";
 import { PlayerSidebar } from "@/app/player/[playerId]/ui/PlayerSidebar";
 
 function playerInitials(name: string) {
@@ -25,6 +27,11 @@ export default async function PlayerLayout({
 }) {
   const { playerId } = await params;
   const { player } = await requirePlayerPage(playerId);
+
+  const snap = await loadProgram(player);
+  const program = snap.pkg?.config
+    ? { name: snap.pkg.config.name, total: snap.pkg.usage.total }
+    : null;
 
   const age = player.age;
   const initials = playerInitials(player.name);
@@ -100,12 +107,13 @@ export default async function PlayerLayout({
       </header>
 
       {/* Body: sidebar + page content */}
+      <div className="dst">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <div className="flex gap-6 lg:gap-8">
           {/* Desktop sidebar — always visible */}
           <aside className="hidden w-48 shrink-0 lg:block">
             <div className="sticky top-6">
-              <PlayerSidebar playerId={String(player.id)} />
+              <PlayerSidebar playerId={String(player.id)} program={program} />
             </div>
           </aside>
 
@@ -119,6 +127,7 @@ export default async function PlayerLayout({
             {children}
           </main>
         </div>
+      </div>
       </div>
 
       <ChatWrapper playerId={String(player.id)} playerName={player.name} />

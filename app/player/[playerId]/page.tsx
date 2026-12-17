@@ -1,22 +1,12 @@
 import Link from "next/link";
-import Image from "next/image";
-import { ChevronRight, AlertCircle, Flame, CalendarDays } from "lucide-react";
+import { ChevronRight, AlertCircle } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
-import { getPlayerSessionStats } from "@/lib/playerIdentity";
-
-// Stripped back on 2026-12-16 ahead of the app revamp: rank-up, goals, extra
-// help, the test charts and the player-facing reports view were removed. What
-// remains is the greeting, the profile check and the session count.
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+import { loadProgram } from "@/lib/program/data";
+import { changeFromBaseline, formatScore, type ReportKind } from "@/lib/program/rules";
+import { Calendar } from "@/app/ui/program/Calendar";
+import { Icon } from "@/app/ui/program/Icon";
+import { EventRow, PageTop, SectionHead, Stat, Ring } from "@/app/ui/program/bits";
 
 function formatDate(d: string) {
   const [y, m, day] = d.split("-").map(Number);
@@ -26,15 +16,17 @@ function formatDate(d: string) {
   });
 }
 
+const MILESTONES: ReportKind[] = ["baseline", "progress", "final"];
+
 export default async function PlayerDashboardPage(props: {
   params: Promise<{ playerId: string }>;
 }) {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
 
-  const sessionStats = await getPlayerSessionStats(player.id);
-  const sessionCount = sessionStats.count;
-  const lastSession = sessionStats.lastSessionDate;
+  const snap = await loadProgram(player);
+  const { pkg, sessions, tests, reports, events, focus, filmUsed, filmAllowance } = snap;
+  const today = snap.todayLocal;
 
   const missingFields = [
     player.dominantFoot,
@@ -45,37 +37,65 @@ export default async function PlayerDashboardPage(props: {
 
   const base = `/player/${playerId}`;
   const firstName = player.name.split(" ")[0];
+  const coach = pkg?.coach ?? "Your coach";
+
+  const pastSessions = sessions.filter((x) => x.isPast);
+  const lastSession = pastSessions.map((x) => x.localDate).sort().at(-1) ?? null;
+
+  const written = new Set(reports.filter((r) => MILESTONES.includes(r.type)).map((r) => r.type));
+  const reviewsDone = written.size;
+  const reviewCaption =
+    reviewsDone >= 3
+      ? "All reviews written"
+      : !written.has("baseline")
+        ? "Initial review next"
+        : !written.has("progress")
+          ? "Midterm review next"
+          : "Final review next";
+
+  const upcoming = events
+    .filter((e) => e.status === "Scheduled")
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 3);
+  const activity = events
+    .filter((e) => e.status !== "Scheduled")
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3);
+
+  const testCards = tests.map((t) => {
+    const results = [...t.results].sort((a, b) => a.date.localeCompare(b.date));
+    const first = results[0];
+    const latest = results[results.length - 1];
+    if (!first || !latest) return { t, empty: true as const };
+    const change = changeFromBaseline(first.score, latest.score, t.direction, t.unit);
+    let bar: number;
+    if (t.target !== null && t.target !== first.score) {
+      bar = ((latest.score - first.score) / (t.target - first.score)) * 100;
+    } else {
+      bar = change.improved ? 100 : 50;
+    }
+    bar = Math.max(0, Math.min(100, bar));
+    return { t, empty: false as const, first, latest, change, bar };
+  });
 
   return (
-    <div className="space-y-6">
-      {/* Greeting */}
-      <div className="flex items-center gap-3">
-        {player.photoUrl ? (
-          <Image
-            src={player.photoUrl}
-            alt={player.name}
-            width={48}
-            height={48}
-            className="h-12 w-12 rounded-full object-cover ring-2 ring-emerald-200"
-          />
-        ) : (
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-lg font-bold text-white ring-2 ring-emerald-200">
-            {getInitials(player.name)}
-          </div>
-        )}
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">
-            Hey, {firstName}!
-          </h2>
-          <p className="text-sm text-gray-500">Here&apos;s where you stand today.</p>
-        </div>
-      </div>
+    <div>
+      <PageTop
+        title={`Hey, ${firstName}!`}
+        sub={pkg?.config ? `Here is your ${pkg.config.name}.` : "Here\u2019s where you stand today."}
+        actions={
+          <Link className="btn" href={`${base}/calendar`}>
+            <Icon name="CalendarDays" size={15} />
+            <span>View calendar</span>
+          </Link>
+        }
+      />
 
       {/* Profile incomplete banner */}
       {missingFields > 0 && (
         <Link
           href={`${base}/settings`}
-          className="group flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 transition hover:border-amber-300 hover:bg-amber-100"
+          className="group mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 transition hover:border-amber-300 hover:bg-amber-100"
         >
           <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
           <div className="flex-1">
@@ -89,27 +109,198 @@ export default async function PlayerDashboardPage(props: {
         </Link>
       )}
 
-      {/* Sessions */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
-          <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50">
-            <Flame className="h-4 w-4 text-purple-600" />
+      {/* Hero */}
+      {pkg ? (
+        <div className="card hero">
+          <div>
+            <div className="program-label">
+              <Icon name="CircleCheck" size={15} />
+              {pkg.config ? "ACTIVE PROGRAM" : "ACTIVE PACKAGE"}
+            </div>
+            <h2>{pkg.config ? pkg.config.name : "Private training package"}</h2>
+            <p>
+              {coach} · {pkg.usage.remaining} private sessions remaining
+            </p>
           </div>
-          <div className="text-2xl font-bold leading-none text-gray-900">{sessionCount}</div>
-          <div className="mt-1 text-xs font-medium uppercase tracking-wide text-gray-400">
-            Sessions
+          <div className="hero-count">
+            <Ring done={pkg.usage.completed} total={pkg.usage.total} />
+            <div>
+              <strong>{pkg.usage.completed} completed</strong>
+              <small>{pkg.usage.remaining} sessions remaining</small>
+            </div>
           </div>
         </div>
-        <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
-          <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50">
-            <CalendarDays className="h-4 w-4 text-emerald-600" />
+      ) : (
+        <div className="card hero">
+          <div>
+            <h2>No active program</h2>
+            <p>When you start a 6- or 12-week program it will show here.</p>
           </div>
-          <div className="text-2xl font-bold leading-none text-gray-900">
-            {lastSession ? formatDate(lastSession) : "—"}
-          </div>
-          <div className="mt-1 text-xs font-medium uppercase tracking-wide text-gray-400">
-            Last session
-          </div>
+        </div>
+      )}
+
+      {/* Stats */}
+      <div className="stats">
+        {pkg ? (
+          <Stat
+            icon={<Icon name="CalendarCheck" />}
+            tone="green"
+            label="Private training"
+            value={`${pkg.usage.completed} / ${pkg.usage.total}`}
+            percent={pkg.usage.total > 0 ? (pkg.usage.completed / pkg.usage.total) * 100 : 0}
+            caption={`${pkg.usage.remaining} sessions remaining`}
+          />
+        ) : (
+          <Stat
+            icon={<Icon name="CalendarCheck" />}
+            tone="green"
+            label="Private training"
+            value={String(pastSessions.length)}
+            percent={0}
+            caption="sessions completed"
+          />
+        )}
+        <Stat
+          icon={<Icon name="ChartNoAxesCombined" />}
+          tone="blue"
+          label="Performance tests"
+          value={String(tests.length)}
+          percent={tests.length >= 3 ? 100 : (tests.length / 3) * 100}
+          caption={`${tests.length} personalized tests tracked`}
+        />
+        <Stat
+          icon={<Icon name="ClipboardList" />}
+          tone="purple"
+          label="Development reviews"
+          value={`${reviewsDone} / 3`}
+          percent={(reviewsDone / 3) * 100}
+          caption={reviewCaption}
+        />
+        {filmAllowance > 0 ? (
+          <Stat
+            icon={<Icon name="Video" />}
+            tone="orange"
+            label="Film analysis"
+            value={`${filmUsed} / ${filmAllowance}`}
+            percent={(filmUsed / filmAllowance) * 100}
+            caption={`${Math.max(0, filmAllowance - filmUsed)} review${filmAllowance - filmUsed === 1 ? "" : "s"} remaining`}
+          />
+        ) : (
+          <Stat
+            icon={<Icon name="Video" />}
+            tone="orange"
+            label="Last session"
+            value={lastSession ?? "\u2014"}
+            percent={0}
+            caption={lastSession ? "Most recent private session" : "No sessions yet"}
+          />
+        )}
+      </div>
+
+      <div className="columns">
+        <div>
+          <section className="card calendar-card">
+            <SectionHead
+              title="Development calendar"
+              sub="Training, testing and coach feedback in one place"
+              action={
+                <Link className="btn ghost" href={`${base}/calendar`}>
+                  Full calendar
+                </Link>
+              }
+            />
+            <Calendar events={events} today={today} />
+          </section>
+
+          <section className="card progress-card">
+            <SectionHead
+              title="Personalized performance tests"
+              sub="Compare your latest results to your starting point"
+              action={
+                <Link className="btn ghost" href={`${base}/progress`}>
+                  My progress
+                </Link>
+              }
+            />
+            {tests.length === 0 ? (
+              <div className="subtle">
+                {coach} will set up your three personalized tests.
+              </div>
+            ) : (
+              <div className="test-overview">
+                {testCards.map((c) =>
+                  c.empty ? (
+                    <div className="test-mini" key={c.t.id}>
+                      <div className="name">{c.t.title}</div>
+                      <div className="subtle">No results yet</div>
+                    </div>
+                  ) : (
+                    <div className="test-mini" key={c.t.id}>
+                      <div className="name">{c.t.title}</div>
+                      <div className="row spread">
+                        <div className="test-val">{formatScore(c.latest.score, c.t.unit)}</div>
+                        <span className="delta">
+                          <Icon name={c.change.improved ? "TrendingUp" : "TrendingDown"} size={13} />{" "}
+                          {c.change.label}
+                        </span>
+                      </div>
+                      <div className="bar">
+                        <span style={{ width: `${c.bar}%` }} />
+                      </div>
+                      <div className="subtle">Baseline {formatScore(c.first.score, c.t.unit)}</div>
+                    </div>
+                  ),
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="stack">
+          <section className="card">
+            <SectionHead title="Coming up next" sub="Your next scheduled activities" />
+            {upcoming.length === 0 ? (
+              <div className="subtle">Nothing scheduled yet.</div>
+            ) : (
+              upcoming.map((e) => <EventRow key={e.id} e={e} />)
+            )}
+          </section>
+
+          {focus && (
+            <section className="card focus">
+              <div className="row">
+                <Icon name="Target" />
+                <h2>Current development focus</h2>
+              </div>
+              <p>
+                <strong>{focus.text}</strong>
+              </p>
+              <div className="subtle">
+                Focus set by {coach} · Updated {formatDate(focus.updatedDate)}
+              </div>
+            </section>
+          )}
+
+          <section className="card">
+            <SectionHead title="Latest coach activity" sub="Recent updates to your program" />
+            {activity.length === 0 ? (
+              <div className="subtle">No activity yet.</div>
+            ) : (
+              activity.map((e) => <EventRow key={e.id} e={e} />)
+            )}
+          </section>
+
+          <section className="card online-card">
+            <SectionHead title="DST Online" sub="Your at-home development course" />
+            <a
+              className="btn ghost"
+              href="https://online.davidsoccertraining.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open course <Icon name="ArrowUpRight" size={14} />
+            </a>
+          </section>
         </div>
       </div>
     </div>
