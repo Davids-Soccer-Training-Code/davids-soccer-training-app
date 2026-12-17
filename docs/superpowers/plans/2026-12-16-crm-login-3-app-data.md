@@ -1000,10 +1000,12 @@ Each step needs the user's go-ahead.
 
 1. Read-only check: no `app_enabled` parent shares staff #4's email or phone. Keep #105 off, or change its email. Fix #130 in the CRM before inviting that family.
 2. Apply migration 0059, if it isn't already applied.
-3. In the CRM, send staff invites (David first) within 7 days before the deploy.
+3. In the CRM, send staff invites (David first) within 7 days before the deploy. `TRAINING_APP_URL` is already set in the CRM's production env (done 2026-12-16), so the button works; that is also why no real family may be invited before step 7.
+3a. Tell the coaches: training history starts fresh, so for up to about 35 kids (report reminders) and 56 kids (test reminders), reminders that old reports and tests had satisfied will reappear after the deploy. Old rows on 2026-12-16: 627 tests, 83 reports, none with `crm_player_id`.
 4. Run `node scripts/archive-legacy-identity.mjs --refresh` (production write). It re-copies `parents` / `players` and the history tables as they stand now.
 5. Deploy a training-app preview from `crm-cutover`. Log in there as staff and open `/admin`.
 6. Rotate `AUTH_SECRET` in Vercel production. This is a persistent config change, so get the user's OK. It signs everyone out.
+6a. Read-only: confirm `videos.recommended_by_crm_parent_id` exists, which shows 0059 is applied. Without it, the admin video library and parent recommendations return 500.
 7. Merge the app's `crm-cutover` into `main`, push, and let Vercel deploy. Merge and push the CRM's `crm-cutover` the same way.
 8. Smoke test:
    - staff login, then `/admin/players`
@@ -1013,5 +1015,6 @@ Each step needs the user's go-ahead.
 
 **Cleanup (separate change, weeks later):**
 - Drop the old `player_id` / `parent_id` columns, `public.players`, `public.parents`, the `points_*` tables, `player_feedback`, `player_sessions`, `player_group_scores`, and `player_details.long_term_development_notes`.
+- Run `node scripts/archive-legacy-identity.mjs --refresh` again right before the cleanup migration. The old app keeps writing rows between the cutover archive and the deploy, and the cleanup drops the columns that link them.
 - Drop `legacy.parents.password_hash`.
 - Delete the dead routes from the 2026-12-16 audit: `/api/admin/booking-locations` and `/api/admin/players/[playerId]/goals/[goalId]` if still uncalled.

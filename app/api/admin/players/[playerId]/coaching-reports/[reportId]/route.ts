@@ -37,7 +37,7 @@ export async function PATCH(
       report_date = COALESCE(${reportDate ?? null}::date, report_date),
       content     = COALESCE(${content ? JSON.stringify(content) : null}::jsonb, content)
     WHERE id = ${reportId} AND crm_player_id = ${crmPlayerId}
-    RETURNING id, player_id, type, title, report_date::text AS report_date, content, created_at, updated_at
+    RETURNING id, crm_player_id::text AS player_id, type, title, report_date::text AS report_date, content, created_at, updated_at
   `) as unknown as unknown[];
 
   if (!(rows as unknown[]).length) return new Response("Not found", { status: 404 });

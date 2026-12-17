@@ -86,7 +86,7 @@ export async function PATCH(
                       END
     WHERE id = ${missionId} AND crm_player_id = ${crmPlayerId}
     RETURNING
-      id, player_id, target_rank, test_category, title, description,
+      id, crm_player_id::text AS player_id, target_rank, test_category, title, description,
       video_url, is_youtube, status, completed_at::text AS completed_at,
       created_at::text AS created_at, updated_at::text AS updated_at
   `) as unknown as Mission[];

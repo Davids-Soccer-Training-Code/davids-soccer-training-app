@@ -18,7 +18,7 @@ export async function GET(
   if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
-    SELECT id, player_id, type, title, report_date::text AS report_date, content, created_at, updated_at
+    SELECT id, crm_player_id::text AS player_id, type, title, report_date::text AS report_date, content, created_at, updated_at
     FROM player_coaching_reports
     WHERE crm_player_id = ${crmPlayerId}
     ORDER BY report_date DESC, created_at DESC
@@ -61,7 +61,7 @@ export async function POST(
   const rows = (await sql`
     INSERT INTO player_coaching_reports (crm_player_id, type, title, report_date, content)
     VALUES (${crmPlayerId}, ${type}, ${title}, ${reportDate}::date, ${JSON.stringify(content)}::jsonb)
-    RETURNING id, player_id, type, title, report_date::text AS report_date, content, created_at, updated_at
+    RETURNING id, crm_player_id::text AS player_id, type, title, report_date::text AS report_date, content, created_at, updated_at
   `) as unknown as unknown[];
 
   const report = (rows as Record<string, unknown>[])[0];
