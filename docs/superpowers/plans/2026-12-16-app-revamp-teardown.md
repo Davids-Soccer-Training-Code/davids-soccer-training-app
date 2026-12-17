@@ -1,6 +1,6 @@
 # App revamp — teardown plan (rank-up, extra help, goals, tests, feedback UI)
 
-Status: **scope settled 2026-12-16 — waiting on go-ahead to execute.**
+Status: **done 2026-12-16** — commits d134d64, 608c6ff, ba79a5c, 8b5530c, 09fabdc on crm-cutover. Goal reminders were filtered off the Reminders page instead of written to the DB.
 
 ## Ground rules
 
