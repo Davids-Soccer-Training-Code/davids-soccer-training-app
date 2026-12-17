@@ -188,7 +188,7 @@ navigation, dialogs, film upload).
 
 - **Sidebar** (`PlayerSidebar`): Dashboard, Calendar, Private Training, Testing &
   Progress, Development Reviews, Film Analysis, Settings, then a DST Online external
-  link (`https://online.davidsoccertraining.com`). Footer shows the program name and
+  link (`https://online.davidssoccertraining.com/`). Footer shows the program name and
   session count when there is one.
 - **Dashboard** (`/`):
   - "Hey, {first}!" header and program hero with a progress ring (`used/total`) and

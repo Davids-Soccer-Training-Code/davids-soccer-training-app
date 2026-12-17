@@ -36,7 +36,7 @@ interface PlayerSidebarProps {
   program?: { name: string; total: number } | null;
 }
 
-const ONLINE_URL = "https://online.davidsoccertraining.com";
+const ONLINE_URL = "https://online.davidssoccertraining.com/";
 
 function isItemActive(pathname: string, base: string, path: string) {
   const href = `${base}${path}`;

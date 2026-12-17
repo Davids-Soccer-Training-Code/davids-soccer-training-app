@@ -294,7 +294,7 @@ export default async function PlayerDashboardPage(props: {
             <SectionHead title="DST Online" sub="Your at-home development course" />
             <a
               className="btn ghost"
-              href="https://online.davidsoccertraining.com"
+              href="https://online.davidssoccertraining.com/"
               target="_blank"
               rel="noopener noreferrer"
             >

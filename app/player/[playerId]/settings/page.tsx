@@ -74,7 +74,7 @@ export default async function PlayerSettingsPage(props: {
           <span>DST Online</span>
           <a
             className="btn"
-            href="https://online.davidsoccertraining.com"
+            href="https://online.davidssoccertraining.com/"
             target="_blank"
             rel="noopener noreferrer"
           >

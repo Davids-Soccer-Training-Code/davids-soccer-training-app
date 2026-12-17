@@ -571,7 +571,7 @@ export function shortDate(iso: string): { mon: string; day: number } // "DEC", 1
 
 - [ ] **Step 1: Sidebar.**
   - `ITEMS` becomes Dashboard `""`, Calendar `/calendar`, Private Training `/training`, Testing & Progress `/progress`, Development Reviews `/reviews`, Film Analysis `/film`, Settings `/settings`.
-  - After the items, an external `<a href="https://online.davidsoccertraining.com" target="_blank" rel="noopener noreferrer">` labelled "DST Online" with an ExternalLink icon.
+  - After the items, an external `<a href="https://online.davidssoccertraining.com/" target="_blank" rel="noopener noreferrer">` labelled "DST Online" with an ExternalLink icon.
   - Desktop gets a footer: `{programName}` and `{total} private training sessions` when `program` is provided.
   - The new prop is `program?: { name: string; total: number } | null`. The layout gets it from `loadProgram(player)` (only `pkg` fields).
   - The mobile drawer stays as is, using the same items.
