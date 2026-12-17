@@ -71,3 +71,13 @@ export function parseDstState(json: unknown): DstState | null {
 
   return { link, code, course: { title: c.title, url: c.url, totalLessons: c.totalLessons }, lessons, nextLesson, certificate };
 }
+
+export type DstSnapshot = { status: "not_eligible" } | { status: "unreachable" } | { status: "ok"; state: DstState };
+
+/** Decides what the program snapshot shows. `code` is a freshly created code to patch in. */
+export function resolveDst(packageType: string | undefined, state: DstState | null, code: string | null): DstSnapshot {
+  if (packageType !== "complete_player_program") return { status: "not_eligible" };
+  if (!state) return { status: "unreachable" };
+  if (code && !state.link && !state.code) return { status: "ok", state: { ...state, code } };
+  return { status: "ok", state };
+}

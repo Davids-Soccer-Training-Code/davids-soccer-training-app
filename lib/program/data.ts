@@ -3,7 +3,7 @@ import { cache } from "react";
 
 import { sql } from "@/db";
 import { ensureDstCode, getDstState } from "@/lib/dstOnline";
-import { arizonaDate, type DstState } from "@/lib/dstOnlineParse";
+import { arizonaDate, resolveDst, type DstState } from "@/lib/dstOnlineParse";
 import {
   buildCalendar, coachDisplayName, numberSessions, packageUsage, pickPackage, programFor,
   type CalendarEvent, type Direction, type NumberedSession, type PackageRow, type PlayerSessionRow,
@@ -192,18 +192,14 @@ export async function loadProgram(player: Player): Promise<ProgramSnapshot> {
   const focusRow = (focusRows as unknown as Array<{ focus: string; d: string }>)[0];
   const focus = focusRow ? { text: focusRow.focus, updatedDate: focusRow.d } : null;
 
-  let dst: ProgramSnapshot["dst"];
-  if (pkg?.packageType !== "complete_player_program") {
-    dst = { status: "not_eligible" };
-  } else {
-    let s = await getDstState(player.id);
-    if (s && !s.link && !s.code) {
-      // Cache is bypassed (not revalidateTag): tags can't be revalidated during render.
-      await ensureDstCode(player.id);
-      s = (await getDstState(player.id, { fresh: true })) ?? s;
-    }
-    dst = s ? { status: "ok", state: s } : { status: "unreachable" };
+  let dstState: DstState | null = null;
+  let newCode: string | null = null;
+  if (pkg?.packageType === "complete_player_program") {
+    dstState = await getDstState(player.id);
+    // Only when the GET succeeded; ensureDstCode remembers attempts so renders don't repeat the POST.
+    if (dstState && !dstState.link && !dstState.code) newCode = await ensureDstCode(player.id);
   }
+  const dst: ProgramSnapshot["dst"] = resolveDst(pkg?.packageType, dstState, newCode);
   const online = dst.status === "ok"
     ? dst.state.lessons.flatMap((l) => {
         const date = arizonaDate(l.completedAt);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arizonaDate, parseDstState } from "./dstOnlineParse";
+import { arizonaDate, parseDstState, resolveDst } from "./dstOnlineParse";
 
 const valid = () => ({
   link: { email: "pa***@gmail.com", linkedAt: "2026-12-01T10:00:00Z" },
@@ -50,4 +50,15 @@ test("arizonaDate converts UTC to Arizona calendar day", () => {
   assert.equal(arizonaDate("2026-12-18T01:15:00Z"), "2026-12-17");
   assert.equal(arizonaDate("2026-12-18T08:00:00Z"), "2026-12-18");
   assert.equal(arizonaDate("garbage"), null);
+});
+
+test("resolveDst decides the snapshot branch", () => {
+  const st = parseDstState({ ...valid(), link: null, code: null })!;
+  assert.deepEqual(resolveDst("12_week_2x", st, null), { status: "not_eligible" });
+  assert.deepEqual(resolveDst(undefined, st, null), { status: "not_eligible" });
+  assert.deepEqual(resolveDst("complete_player_program", null, null), { status: "unreachable" });
+  assert.deepEqual(resolveDst("complete_player_program", st, null), { status: "ok", state: st });
+  assert.deepEqual(resolveDst("complete_player_program", st, "CPP-7KQ4-M9XA"), { status: "ok", state: { ...st, code: "CPP-7KQ4-M9XA" } });
+  const linked = parseDstState(valid())!;
+  assert.deepEqual(resolveDst("complete_player_program", linked, "CPP-7KQ4-M9XA"), { status: "ok", state: linked });
 });
