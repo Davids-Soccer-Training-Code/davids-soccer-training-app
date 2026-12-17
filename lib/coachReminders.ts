@@ -381,15 +381,25 @@ async function closeSatisfied(onlyPlayer: number | null = null): Promise<number>
 }
 
 // Data reminders close when a test lands, the same way report reminders do.
-async function closeSatisfiedData(): Promise<number> {
+// A coach-defined custom test result counts as much as a standard test.
+// `onlyPlayer` narrows the sweep to one player, as in closeSatisfied.
+async function closeSatisfiedData(onlyPlayer: number | null = null): Promise<number> {
   const rows = (await sql`
     UPDATE coach_reminders cr
     SET status = 'done', done_at = now()
     WHERE cr.status = 'open'
       AND cr.kind = 'data_collection'
-      AND EXISTS (
-        SELECT 1 FROM player_tests t
-        WHERE t.crm_player_id = cr.crm_player_id AND t.test_date >= cr.anchor_date
+      AND (${onlyPlayer}::int IS NULL OR cr.crm_player_id = ${onlyPlayer}::int)
+      AND (
+        EXISTS (
+          SELECT 1 FROM player_tests t
+          WHERE t.crm_player_id = cr.crm_player_id AND t.test_date >= cr.anchor_date
+        )
+        OR EXISTS (
+          SELECT 1 FROM player_custom_test_results r
+          JOIN player_custom_tests ct ON ct.id = r.test_id
+          WHERE ct.crm_player_id = cr.crm_player_id AND r.result_date >= cr.anchor_date
+        )
       )
     RETURNING cr.id
   `) as unknown as Array<{ id: string }>;
@@ -426,6 +436,11 @@ async function pruneOutOfProgram(): Promise<number> {
 // then recomputes, and closing mid-way would be a lie.
 export async function closeRemindersForPlayer(crmPlayerId: number): Promise<number> {
   return closeSatisfied(crmPlayerId);
+}
+
+// Close data-collection reminders a just-saved custom test result satisfies.
+export async function closeDataReminders(crmPlayerId: number): Promise<number> {
+  return closeSatisfiedData(crmPlayerId);
 }
 
 // Generate first, then close: a report written since the last run closes the

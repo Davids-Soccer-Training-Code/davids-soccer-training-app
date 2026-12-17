@@ -3,12 +3,13 @@
 // profile reads — a report saved with the wrong keys renders blank, which is
 // worse than not saving it at all.
 
-export type ReportType = "blurb" | "baseline" | "progress";
+export type ReportType = "blurb" | "baseline" | "progress" | "final";
 
 export const REPORT_LABEL: Record<ReportType, string> = {
-  blurb: "Coach's Note",
-  baseline: "Baseline Snapshot",
-  progress: "Progress Report",
+  blurb: "Session Note",
+  baseline: "Initial Review",
+  progress: "Midterm Review",
+  final: "Final Review",
 };
 
 // Baseline: five free-text areas, three of which are stored as string arrays

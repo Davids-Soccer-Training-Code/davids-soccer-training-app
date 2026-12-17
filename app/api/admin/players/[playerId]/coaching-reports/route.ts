@@ -45,8 +45,8 @@ export async function POST(
   } | null;
 
   const type = String(body?.type ?? "").trim();
-  if (!["baseline", "progress", "blurb"].includes(type))
-    return new Response("type must be baseline, progress, or blurb", { status: 400 });
+  if (!["baseline", "progress", "final", "blurb"].includes(type))
+    return new Response("type must be baseline, progress, final, or blurb", { status: 400 });
 
   const title = String(body?.title ?? "").trim();
   if (!title) return new Response("title is required", { status: 400 });
