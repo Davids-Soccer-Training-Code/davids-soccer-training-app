@@ -1,3 +1,4 @@
+import { requirePlayerPage } from "@/lib/requirePlayer";
 import { Target } from "lucide-react";
 import { PlayerPeriodGoals } from "@/app/player/[playerId]/ui/PlayerPeriodGoals";
 
@@ -5,6 +6,7 @@ export default async function PlayerGoalsPage(props: {
   params: Promise<{ playerId: string }>;
 }) {
   const { playerId } = await props.params;
+  await requirePlayerPage(playerId);
 
   return (
     <div>
@@ -22,12 +24,12 @@ export default async function PlayerGoalsPage(props: {
 
       <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4">
         <p className="text-sm font-semibold text-emerald-800">
-          Goals aren't just checkboxes — they're your roadmap to becoming a better player.
+          Goals aren&apos;t just checkboxes — they&apos;re your roadmap to becoming a better player.
         </p>
         <p className="mt-2 text-sm text-emerald-700 leading-relaxed">
-          Real development doesn't happen by accident. It happens when you show up with a
+          Real development doesn&apos;t happen by accident. It happens when you show up with a
           plan — at home, away from team practice, between sessions — and deliberately work
-          on the specific things that need fixing. That's what separates good players from
+          on the specific things that need fixing. That&apos;s what separates good players from
           great ones.
         </p>
         <p className="mt-2 text-sm text-emerald-700 leading-relaxed">

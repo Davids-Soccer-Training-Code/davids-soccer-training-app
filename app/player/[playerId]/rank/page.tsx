@@ -1,3 +1,4 @@
+import { requirePlayerPage } from "@/lib/requirePlayer";
 import { Trophy } from "lucide-react";
 import { PlayerRank } from "@/app/player/[playerId]/ui/PlayerRank";
 
@@ -5,6 +6,7 @@ export default async function PlayerRankPage(props: {
   params: Promise<{ playerId: string }>;
 }) {
   const { playerId } = await props.params;
+  await requirePlayerPage(playerId);
 
   return (
     <div>

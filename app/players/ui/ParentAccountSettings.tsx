@@ -1,25 +1,16 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 type Props = {
-  initialEmail: string | null;
-  initialPhone: string | null;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
 };
 
-function digitsOnly(value: string) {
-  const digits = value.replace(/\D/g, "");
-  return digits.length === 11 && digits.startsWith("1")
-    ? digits.slice(1)
-    : digits.slice(0, 10);
-}
-
-export function ParentAccountSettings({ initialEmail, initialPhone }: Props) {
+export function ParentAccountSettings({ name, email, phone }: Props) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
-
-  const [email, setEmail] = useState(initialEmail ?? "");
-  const [phone, setPhone] = useState(digitsOnly(initialPhone ?? ""));
 
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -27,12 +18,6 @@ export function ParentAccountSettings({ initialEmail, initialPhone }: Props) {
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  const canSaveContact = useMemo(() => {
-    const e = email.trim();
-    const p = phone.trim();
-    return Boolean(e || p);
-  }, [email, phone]);
 
   return (
     <>
@@ -63,7 +48,7 @@ export function ParentAccountSettings({ initialEmail, initialPhone }: Props) {
                     Login settings
                   </div>
                   <div className="mt-1 text-sm text-gray-600">
-                    Update your email/phone or change your password.
+                    Your contact details and password.
                   </div>
                 </div>
                 <button
@@ -91,94 +76,25 @@ export function ParentAccountSettings({ initialEmail, initialPhone }: Props) {
 
                 <div className="rounded-2xl border border-emerald-100 bg-white p-4">
                   <div className="text-sm font-semibold text-gray-900">
-                    Email & phone
+                    Contact details
                   </div>
-                  <div className="mt-3 grid gap-3">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-gray-700">
-                        Email
-                      </label>
-                      <input
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
-                      />
+                  <dl className="mt-3 space-y-2 text-sm">
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-gray-500">Name</dt>
+                      <dd className="text-gray-900">{name || "—"}</dd>
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-gray-700">
-                        Phone
-                      </label>
-                      <input
-                        value={phone}
-                        onChange={(e) => setPhone(digitsOnly(e.target.value))}
-                        placeholder="5555555555"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
-                      />
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-gray-500">Email</dt>
+                      <dd className="text-gray-900">{email || "—"}</dd>
                     </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-end gap-3">
-                    <button
-                      type="button"
-                      disabled={isPending || !canSaveContact}
-                      onClick={() => {
-                        setError(null);
-                        setSuccess(null);
-
-                        const nextEmail = email.trim() || null;
-                        const nextPhone = phone.trim() || null;
-
-                        // Light client-side sanity checks (server enforces too)
-                        if (!nextEmail && !nextPhone) {
-                          setError("Email or phone is required.");
-                          return;
-                        }
-                        if (nextEmail && !nextEmail.includes("@")) {
-                          setError("Please enter a valid email.");
-                          return;
-                        }
-
-                        startTransition(async () => {
-                          try {
-                            const res = await fetch("/api/parents/me", {
-                              method: "PATCH",
-                              headers: { "content-type": "application/json" },
-                              body: JSON.stringify({
-                                email: nextEmail,
-                                phone: nextPhone,
-                              }),
-                            });
-                            const data = (await res
-                              .json()
-                              .catch(() => null)) as {
-                              email?: string | null;
-                              phone?: string | null;
-                              error?: string;
-                            } | null;
-                            if (!res.ok) {
-                              setError(
-                                data?.error ?? "Could not update email/phone."
-                              );
-                              return;
-                            }
-
-                            setSuccess("Email/phone updated.");
-                            setError(null);
-                            setEmail(data?.email ?? nextEmail ?? "");
-                            setPhone(data?.phone ?? nextPhone ?? "");
-                          } catch {
-                            setError("Could not update email/phone.");
-                          }
-                        });
-                      }}
-                      className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {isPending ? "Saving…" : "Save"}
-                    </button>
-                  </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-gray-500">Phone</dt>
+                      <dd className="text-gray-900">{phone || "—"}</dd>
+                    </div>
+                  </dl>
+                  <p className="mt-3 text-xs text-gray-500">
+                    To change these, contact Coach David.
+                  </p>
                 </div>
 
                 <div className="rounded-2xl border border-emerald-100 bg-white p-4">

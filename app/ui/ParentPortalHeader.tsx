@@ -8,6 +8,7 @@ type Props = {
   title: string;
   subtitle: string;
   isAdmin: boolean;
+  name?: string | null;
   email: string | null;
   phone: string | null;
 };
@@ -16,6 +17,7 @@ export function ParentPortalHeader({
   title,
   subtitle,
   isAdmin,
+  name = null,
   email,
   phone,
 }: Props) {
@@ -56,7 +58,7 @@ export function ParentPortalHeader({
                 View admin
               </Link>
             )}
-            <ParentAccountSettings initialEmail={email} initialPhone={phone} />
+            <ParentAccountSettings name={name} email={email} phone={phone} />
             <SignOutButton />
           </div>
         </div>

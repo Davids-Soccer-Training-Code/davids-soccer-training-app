@@ -1,39 +1,16 @@
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 import Image from "next/image";
 
-import { authOptions } from "@/lib/auth";
+import { requireViewerPage } from "@/lib/requirePlayer";
+import { listAppPlayers, listPlayersForParent } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 import { rankBannerGradient, type RankKey } from "@/lib/rankSystem";
 import Link from "next/link";
-import { calculateAgeFromBirthdate } from "@/lib/playerAge";
 import { ParentPortalHeader } from "@/app/ui/ParentPortalHeader";
 import { TrainingRequestButton } from "./ui/TrainingRequestButton";
 import {
   formatUsdPrice,
   getGroupSessionSignupPrice,
 } from "@/lib/groupSessionPricing";
-
-type PlayerRow = {
-  id: string;
-  name: string;
-  birthdate: string | null;
-  birth_year: number | null;
-  team_level: string | null;
-  primary_position: string | null;
-  secondary_position: string | null;
-  dominant_foot: string | null;
-  shirt_size: string | null;
-  location: string | null;
-  profile_photo_url: string | null;
-  strengths: string | null;
-  focus_areas: string | null;
-  long_term_development_notes: string | null;
-  in_privates: boolean;
-  owner_name: string | null;
-  created_at: string;
-  updated_at: string;
-};
 
 type GroupSessionRow = {
   id: string;
@@ -53,7 +30,6 @@ type ParentRow = {
   email: string | null;
   phone: string | null;
   name: string | null;
-  is_admin: boolean;
 };
 
 type UpcomingSignupRow = {
@@ -130,69 +106,44 @@ function playerInitials(name: string) {
     .toUpperCase();
 }
 
-export default async function PlayersPage() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    redirect("/login?callbackUrl=%2Fplayers");
+export default async function PlayersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
+  const viewer = await requireViewerPage();
+  const isStaff = viewer.kind === "staff";
+  const { q: rawQ } = await searchParams;
+  const q = (Array.isArray(rawQ) ? rawQ[0] : rawQ) ?? "";
+
+  // Staff browsing has no parent of their own; the header and the
+  // already-signed-up matching below use empty contact details for them.
+  const parent: ParentRow = { email: null, phone: null, name: null };
+  if (viewer.kind === "parent") {
+    const parentRows = (await sql`
+      SELECT nullif(btrim(email), '') AS email, nullif(btrim(phone), '') AS phone, btrim(name) AS name
+      FROM crm_parents
+      WHERE id = ${viewer.crmParentId}
+      LIMIT 1
+    `) as unknown as ParentRow[];
+    if (parentRows[0]) Object.assign(parent, parentRows[0]);
   }
 
-  const parentId = session.user.id;
-  if (!parentId) {
-    redirect("/login?callbackUrl=%2Fplayers");
-  }
+  const players =
+    viewer.kind === "staff"
+      ? await listAppPlayers(q)
+      : await listPlayersForParent(viewer.crmParentId);
 
-  const parentRows = (await sql`
-    SELECT email, phone, name, is_admin
-    FROM parents
-    WHERE id = ${parentId}
-    LIMIT 1
-  `) as unknown as ParentRow[];
-  const parent = parentRows[0] ?? {
-    email: null,
-    phone: null,
-    name: null,
-    is_admin: false,
-  };
-
-  // Admins can see every player from the portal (handy for jumping into any
-  // player); regular parents only see their own.
-  const players = (
-    parent.is_admin
-      ? await sql`
-          SELECT
-            p.id, p.name, p.birthdate::text AS birthdate, p.birth_year,
-            p.team_level, p.primary_position, p.secondary_position,
-            p.dominant_foot, p.shirt_size, p.location, p.profile_photo_url,
-            p.strengths, p.focus_areas, p.long_term_development_notes,
-            p.in_privates, owner.name AS owner_name,
-            p.created_at, p.updated_at
-          FROM players p
-          LEFT JOIN parents owner ON owner.id = p.parent_id
-          ORDER BY p.created_at DESC
-        `
-      : await sql`
-          SELECT
-            id, name, birthdate::text AS birthdate, birth_year,
-            team_level, primary_position, secondary_position,
-            dominant_foot, shirt_size, location, profile_photo_url,
-            strengths, focus_areas, long_term_development_notes,
-            in_privates, NULL AS owner_name,
-            created_at, updated_at
-          FROM players
-          WHERE parent_id = ${parentId}
-          ORDER BY created_at DESC
-        `
-  ) as unknown as PlayerRow[];
-
-  const hasPrivatePackagePlayer = players.some((p) => p.in_privates);
+  const hasPrivatePackagePlayer = players.some((p) => p.inPrivates);
 
   // Latest computed overall rank per player (for tinting the card banner).
   const rankRows = (await sql`
-    SELECT DISTINCT ON (player_id)
-      player_id::text AS player_id,
+    SELECT DISTINCT ON (crm_player_id)
+      crm_player_id::text AS player_id,
       data->'ranks'->'overall'->>'rank' AS rank
     FROM player_profiles
-    ORDER BY player_id, computed_at DESC, created_at DESC
+    WHERE crm_player_id IS NOT NULL
+    ORDER BY crm_player_id, computed_at DESC, created_at DESC
   `) as unknown as Array<{ player_id: string; rank: string | null }>;
   const rankByPlayer = new Map(rankRows.map((r) => [r.player_id, r.rank]));
 
@@ -304,12 +255,29 @@ export default async function PlayersPage() {
       <ParentPortalHeader
         title={greeting}
         subtitle="Tap a player to view their profile and track their progress."
-        isAdmin={parent.is_admin}
+        isAdmin={isStaff}
+        name={parent.name}
         email={parent.email}
         phone={parent.phone}
       />
 
       <main className="relative mx-auto max-w-6xl px-6 py-12">
+        {isStaff && (
+          <form method="get" className="mb-6 flex gap-2">
+            <input
+              name="q"
+              defaultValue={q}
+              placeholder="Search players by name (2+ letters)"
+              className="w-full max-w-sm rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              Search
+            </button>
+          </form>
+        )}
         {players.length === 0 ? (
           <div className="rounded-2xl border border-emerald-200 bg-white p-6 text-sm text-gray-600 shadow-sm">
             No players yet. Player profiles are created by Coach David after
@@ -318,9 +286,9 @@ export default async function PlayersPage() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {players.map((p) => {
-              const age = calculateAgeFromBirthdate(p.birthdate);
+              const age = p.age;
               const initials = playerInitials(p.name);
-              const rankKey = (rankByPlayer.get(p.id) ?? null) as RankKey | null;
+              const rankKey = (rankByPlayer.get(String(p.id)) ?? null) as RankKey | null;
               const banner = rankKey ? rankBannerGradient(rankKey) : null;
 
               return (
@@ -345,9 +313,9 @@ export default async function PlayersPage() {
                     }
                   >
                     <div className="absolute bottom-0 left-5 translate-y-1/2">
-                      {p.profile_photo_url ? (
+                      {p.photoUrl ? (
                         <Image
-                          src={p.profile_photo_url}
+                          src={p.photoUrl}
                           alt={p.name}
                           width={64}
                           height={64}
@@ -370,14 +338,14 @@ export default async function PlayersPage() {
                         <div className="truncate text-lg font-bold text-gray-900">
                           {p.name}
                         </div>
-                        {p.team_level && (
+                        {p.team && (
                           <div className="mt-0.5 text-sm text-gray-500">
-                            {p.team_level}
+                            {p.team}
                           </div>
                         )}
-                        {parent.is_admin && p.owner_name && (
+                        {isStaff && (
                           <div className="mt-0.5 text-xs text-gray-400">
-                            Parent: {p.owner_name}
+                            Parent: {p.parent.name}
                           </div>
                         )}
                       </div>
@@ -388,11 +356,11 @@ export default async function PlayersPage() {
 
                     {/* Attribute pills */}
                     <div className="mt-3 flex flex-wrap gap-1.5">
-                      {p.primary_position && (
+                      {p.position && (
                         <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                          {p.primary_position}
-                          {p.secondary_position
-                            ? ` / ${p.secondary_position}`
+                          {p.position}
+                          {p.secondaryPosition
+                            ? ` / ${p.secondaryPosition}`
                             : ""}
                         </span>
                       )}
@@ -401,9 +369,9 @@ export default async function PlayersPage() {
                           Age {age}
                         </span>
                       )}
-                      {p.dominant_foot && (
+                      {p.dominantFoot && (
                         <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
-                          {p.dominant_foot} foot
+                          {p.dominantFoot} foot
                         </span>
                       )}
                     </div>

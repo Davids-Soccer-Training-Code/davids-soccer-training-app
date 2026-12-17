@@ -1,7 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 import {
   BarChart2,
   Target,
@@ -17,24 +15,12 @@ import {
   Zap,
 } from "lucide-react";
 
-import { authOptions } from "@/lib/auth";
+import { requirePlayerPage } from "@/lib/requirePlayer";
+import { getPlayerSessionStats } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 import { getPlayerRank } from "@/lib/getPlayerRank";
 import { DashboardGoalSteps } from "./ui/DashboardGoalSteps";
 import { RankBreakdown } from "./ui/RankBreakdown";
-
-type PlayerRow = {
-  name: string;
-  primary_position: string | null;
-  team_level: string | null;
-  profile_photo_url: string | null;
-  team_level_null: boolean;
-  primary_position_null: boolean;
-  dominant_foot: string | null;
-  shirt_size: string | null;
-  location: string | null;
-  birthdate: string | null;
-};
 
 type ActiveGoalRow = {
   id: string;
@@ -108,37 +94,25 @@ function reportPreview(report: CoachingReportRow): string {
 export default async function PlayerDashboardPage(props: {
   params: Promise<{ playerId: string }>;
 }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/");
-
   const { playerId } = await props.params;
-  const isAdmin = session.user.isAdmin === true;
+  const { player } = await requirePlayerPage(playerId);
+  const crmPlayerId = player.id;
   const today = new Date().toISOString().slice(0, 10);
 
   const [
-    playerRows,
     activeGoalRows,
     latestReportRows,
     activeChallengeRows,
     testCountRows,
     lastTestRows,
-    sessionCountRows,
-    lastSessionRows,
+    sessionStats,
     reportCountRows,
     completedChallengeCountRows,
   ] = await Promise.all([
     sql`
-      SELECT name, primary_position, team_level, profile_photo_url,
-             dominant_foot, shirt_size, location, birthdate::text AS birthdate
-      FROM players
-      WHERE id = ${playerId} AND (${isAdmin} OR parent_id = ${session.user.id})
-      LIMIT 1
-    ` as unknown as Promise<PlayerRow[]>,
-
-    sql`
       SELECT id, title, description, start_date::text AS start_date, end_date::text AS end_date
       FROM player_period_goals
-      WHERE player_id = ${playerId}
+      WHERE crm_player_id = ${crmPlayerId}
         AND start_date <= ${today}::date
         AND end_date >= ${today}::date
       ORDER BY start_date DESC
@@ -148,7 +122,7 @@ export default async function PlayerDashboardPage(props: {
     sql`
       SELECT id, type, title, report_date::text AS report_date, content
       FROM player_coaching_reports
-      WHERE player_id = ${playerId}
+      WHERE crm_player_id = ${crmPlayerId}
       ORDER BY report_date DESC, created_at DESC
       LIMIT 1
     ` as unknown as Promise<CoachingReportRow[]>,
@@ -156,51 +130,32 @@ export default async function PlayerDashboardPage(props: {
     sql`
       SELECT c.id, c.title
       FROM challenges c
-      LEFT JOIN challenge_submissions cs ON cs.challenge_id = c.id AND cs.player_id = ${playerId}
+      LEFT JOIN challenge_submissions cs ON cs.challenge_id = c.id AND cs.crm_player_id = ${crmPlayerId}
       WHERE c.active = true AND cs.id IS NULL
       LIMIT 1
     ` as unknown as Promise<ChallengeRow[]>,
 
     sql`
-      SELECT COUNT(*)::text AS count FROM player_tests WHERE player_id = ${playerId}
+      SELECT COUNT(*)::text AS count FROM player_tests WHERE crm_player_id = ${crmPlayerId}
     ` as unknown as Promise<CountRow[]>,
 
     sql`
-      SELECT MAX(test_date)::text AS last_date FROM player_tests WHERE player_id = ${playerId}
+      SELECT MAX(test_date)::text AS last_date FROM player_tests WHERE crm_player_id = ${crmPlayerId}
     ` as unknown as Promise<LastDateRow[]>,
 
-    sql`
-      SELECT COUNT(*)::text AS count
-      FROM crm_sessions cs
-      JOIN crm_parents cp ON cp.id = cs.parent_id
-      JOIN parents pa ON pa.crm_parent_id = cp.id
-      WHERE pa.id = (SELECT parent_id FROM players WHERE id = ${playerId} LIMIT 1)
-        AND cs.cancelled = false
-    ` as unknown as Promise<CountRow[]>,
+    getPlayerSessionStats(crmPlayerId),
 
     sql`
-      SELECT MAX(cs.session_date)::text AS last_date
-      FROM crm_sessions cs
-      JOIN crm_parents cp ON cp.id = cs.parent_id
-      JOIN parents pa ON pa.crm_parent_id = cp.id
-      WHERE pa.id = (SELECT parent_id FROM players WHERE id = ${playerId} LIMIT 1)
-        AND cs.cancelled = false
-    ` as unknown as Promise<LastDateRow[]>,
-
-    sql`
-      SELECT COUNT(*)::text AS count FROM player_coaching_reports WHERE player_id = ${playerId}
+      SELECT COUNT(*)::text AS count FROM player_coaching_reports WHERE crm_player_id = ${crmPlayerId}
     ` as unknown as Promise<CountRow[]>,
 
     sql`
       SELECT COUNT(*)::text AS count
       FROM challenge_submissions
-      WHERE player_id = ${playerId}
+      WHERE crm_player_id = ${crmPlayerId}
     ` as unknown as Promise<CountRow[]>,
   ]);
 
-  if (!playerRows[0]) redirect("/players");
-
-  const player = playerRows[0];
   const activeGoal = activeGoalRows[0] ?? null;
   const latestReport = latestReportRows[0] ?? null;
   const activeChallenge = activeChallengeRows[0] ?? null;
@@ -216,23 +171,23 @@ export default async function PlayerDashboardPage(props: {
     : [];
 
   const testCount = parseInt(testCountRows[0]?.count ?? "0");
-  const sessionCount = parseInt(sessionCountRows[0]?.count ?? "0");
+  const sessionCount = sessionStats.count;
   const reportCount = parseInt(reportCountRows[0]?.count ?? "0");
   const challengesDone = parseInt(completedChallengeCountRows[0]?.count ?? "0");
   const lastTest = lastTestRows[0]?.last_date;
-  const lastSession = lastSessionRows[0]?.last_date?.slice(0, 10) ?? null;
+  const lastSession = sessionStats.lastSessionDate;
 
   const missingFields = [
-    player.team_level,
-    player.dominant_foot,
-    player.shirt_size,
+    player.team,
+    player.dominantFoot,
+    player.shirtSize,
     player.location,
     player.birthdate,
   ].filter((v) => !v).length;
 
   const base = `/player/${playerId}`;
 
-  const rank = await getPlayerRank(playerId);
+  const rank = await getPlayerRank(crmPlayerId);
   const firstName = player.name.split(" ")[0];
 
   // Completed steps count for goal header
@@ -243,9 +198,9 @@ export default async function PlayerDashboardPage(props: {
     <div className="space-y-6">
       {/* Greeting */}
       <div className="flex items-center gap-3">
-        {player.profile_photo_url ? (
+        {player.photoUrl ? (
           <Image
-            src={player.profile_photo_url}
+            src={player.photoUrl}
             alt={player.name}
             width={48}
             height={48}

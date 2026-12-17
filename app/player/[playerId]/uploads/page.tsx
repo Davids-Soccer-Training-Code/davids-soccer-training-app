@@ -1,3 +1,4 @@
+import { requirePlayerPage } from "@/lib/requirePlayer";
 import { Upload } from "lucide-react";
 import { ExtraHelpTabs } from "@/app/player/[playerId]/ui/ExtraHelpTabs";
 
@@ -5,6 +6,7 @@ export default async function PlayerUploadsPage(props: {
   params: Promise<{ playerId: string }>;
 }) {
   const { playerId } = await props.params;
+  await requirePlayerPage(playerId);
 
   return (
     <div>

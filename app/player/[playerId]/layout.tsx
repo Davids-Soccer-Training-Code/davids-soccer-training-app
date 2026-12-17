@@ -1,24 +1,11 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 
-import { authOptions } from "@/lib/auth";
-import { sql } from "@/db";
+import { requirePlayerPage } from "@/lib/requirePlayer";
 import { SignOutButton } from "@/app/ui/SignOutButton";
-import { calculateAgeFromBirthdate } from "@/lib/playerAge";
 import { ChatWrapper } from "@/app/player/[playerId]/ui/ChatWrapper";
 import { PlayerSidebar } from "@/app/player/[playerId]/ui/PlayerSidebar";
-
-type PlayerRow = {
-  id: string;
-  name: string;
-  birthdate: string | null;
-  team_level: string | null;
-  primary_position: string | null;
-  profile_photo_url: string | null;
-};
 
 function playerInitials(name: string) {
   return name
@@ -36,29 +23,15 @@ export default async function PlayerLayout({
   children: ReactNode;
   params: Promise<{ playerId: string }>;
 }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/");
-
   const { playerId } = await params;
-  const isAdmin = session.user.isAdmin === true;
+  const { player } = await requirePlayerPage(playerId);
 
-  const rows = (await sql`
-    SELECT id, name, birthdate::text AS birthdate, team_level, primary_position, profile_photo_url
-    FROM players
-    WHERE id = ${playerId}
-      AND (${isAdmin} OR parent_id = ${session.user.id})
-    LIMIT 1
-  `) as unknown as PlayerRow[];
-
-  const player = rows[0];
-  if (!player) redirect(isAdmin ? "/admin/players" : "/players");
-
-  const age = calculateAgeFromBirthdate(player.birthdate);
+  const age = player.age;
   const initials = playerInitials(player.name);
 
   const pills = [
-    player.team_level,
-    player.primary_position,
+    player.team,
+    player.position,
     age !== null ? `Age ${age}` : null,
   ].filter(Boolean) as string[];
 
@@ -78,9 +51,9 @@ export default async function PlayerLayout({
                 priority
               />
 
-              {player.profile_photo_url ? (
+              {player.photoUrl ? (
                 <Image
-                  src={player.profile_photo_url}
+                  src={player.photoUrl}
                   alt={player.name}
                   width={56}
                   height={56}
@@ -132,7 +105,7 @@ export default async function PlayerLayout({
           {/* Desktop sidebar — always visible */}
           <aside className="hidden w-48 shrink-0 lg:block">
             <div className="sticky top-6">
-              <PlayerSidebar playerId={playerId} />
+              <PlayerSidebar playerId={String(player.id)} />
             </div>
           </aside>
 
@@ -140,7 +113,7 @@ export default async function PlayerLayout({
           <main className="min-w-0 flex-1">
             {/* Mobile nav — horizontal scroll */}
             <div className="mb-6 lg:hidden">
-              <PlayerSidebar playerId={playerId} mobile />
+              <PlayerSidebar playerId={String(player.id)} mobile />
             </div>
 
             {children}
@@ -148,7 +121,7 @@ export default async function PlayerLayout({
         </div>
       </div>
 
-      <ChatWrapper playerId={player.id} playerName={player.name} />
+      <ChatWrapper playerId={String(player.id)} playerName={player.name} />
     </div>
   );
 }

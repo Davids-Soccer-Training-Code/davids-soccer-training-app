@@ -1,46 +1,13 @@
 import { Settings } from "lucide-react";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 
-import { authOptions } from "@/lib/auth";
-import { sql } from "@/db";
+import { requirePlayerPage } from "@/lib/requirePlayer";
 import { PlayerEditor } from "@/app/player/[playerId]/ui/PlayerEditor";
-
-type PlayerRow = {
-  id: string;
-  name: string;
-  birthdate: string | null;
-  team_level: string | null;
-  primary_position: string | null;
-  secondary_position: string | null;
-  dominant_foot: string | null;
-  shirt_size: string | null;
-  location: string | null;
-  profile_photo_url: string | null;
-};
 
 export default async function PlayerSettingsPage(props: {
   params: Promise<{ playerId: string }>;
 }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/");
-
   const { playerId } = await props.params;
-  const isAdmin = session.user.isAdmin === true;
-
-  const rows = (await sql`
-    SELECT
-      id, name, birthdate::text AS birthdate, team_level,
-      primary_position, secondary_position, dominant_foot,
-      shirt_size, location, profile_photo_url
-    FROM players
-    WHERE id = ${playerId}
-      AND (${isAdmin} OR parent_id = ${session.user.id})
-    LIMIT 1
-  `) as unknown as PlayerRow[];
-
-  const player = rows[0];
-  if (!player) redirect(isAdmin ? "/admin/players" : "/players");
+  const { player } = await requirePlayerPage(playerId);
 
   return (
     <div>
@@ -56,7 +23,23 @@ export default async function PlayerSettingsPage(props: {
         </div>
       </div>
 
-      <PlayerEditor player={player} />
+      <PlayerEditor
+        player={{
+          id: String(player.id),
+          name: player.name,
+          team: player.team,
+          crmBirthday: player.crmBirthday,
+          birthdate: player.birthdate,
+          position: player.position,
+          secondary_position: player.secondaryPosition,
+          dominant_foot: player.dominantFoot,
+          photo_url: player.photoUrl,
+          strengths: player.strengths,
+          focus_areas: player.focusAreas,
+          shirt_size: player.shirtSize,
+          location: player.location,
+        }}
+      />
     </div>
   );
 }

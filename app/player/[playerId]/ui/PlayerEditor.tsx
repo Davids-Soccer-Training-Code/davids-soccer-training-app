@@ -6,14 +6,17 @@ import { calculatePlayerBirthMeta } from "@/lib/playerAge";
 type Player = {
   id: string;
   name: string;
+  team: string | null; // CRM-owned, read-only
+  crmBirthday: string | null; // CRM-owned; the birthday is editable only when this is empty
   birthdate: string | null;
-  team_level: string | null;
-  primary_position: string | null;
+  position: string | null;
   secondary_position: string | null;
   dominant_foot: string | null;
+  photo_url: string | null;
+  strengths: string | null;
+  focus_areas: string | null;
   shirt_size: string | null;
   location: string | null;
-  profile_photo_url: string | null;
 };
 
 function isBlank(value: string | null | undefined) {
@@ -126,15 +129,15 @@ export function PlayerEditor(props: { player: Player }) {
     const a = props.player;
     const b = draft;
     return (
-      a.name !== b.name ||
       a.birthdate !== b.birthdate ||
-      a.team_level !== b.team_level ||
-      a.primary_position !== b.primary_position ||
+      a.position !== b.position ||
+      a.strengths !== b.strengths ||
+      a.focus_areas !== b.focus_areas ||
       a.secondary_position !== b.secondary_position ||
       a.dominant_foot !== b.dominant_foot ||
       a.shirt_size !== b.shirt_size ||
       a.location !== b.location ||
-      a.profile_photo_url !== b.profile_photo_url
+      a.photo_url !== b.photo_url
     );
   }, [draft, props.player]);
 
@@ -143,8 +146,6 @@ export function PlayerEditor(props: { player: Player }) {
   }, [draft.birthdate]);
 
   const missing = {
-    name: isBlank(draft.name),
-    teamLevel: isBlank(draft.team_level),
     birthdate: isBlank(draft.birthdate),
     dominantFoot: isBlank(draft.dominant_foot),
     shirtSize: isBlank(draft.shirt_size),
@@ -164,9 +165,9 @@ export function PlayerEditor(props: { player: Player }) {
       {/* Photo upload section */}
       <div className="mb-6 flex items-center gap-4">
         {/* Photo display */}
-        {draft.profile_photo_url ? (
+        {draft.photo_url ? (
           <img
-            src={draft.profile_photo_url}
+            src={draft.photo_url}
             alt="Profile"
             className="h-20 w-20 rounded-2xl border-2 border-emerald-200 object-cover"
           />
@@ -217,7 +218,7 @@ export function PlayerEditor(props: { player: Player }) {
                 }
 
                 const data = (await res.json()) as { url: string };
-                setDraft((p) => ({ ...p, profile_photo_url: data.url }));
+                setDraft((p) => ({ ...p, photo_url: data.url }));
                 setSuccess('Photo uploaded. Click "Save changes" to apply.');
               } catch (err) {
                 setError(err instanceof Error ? err.message : "Upload failed.");
@@ -237,13 +238,13 @@ export function PlayerEditor(props: { player: Player }) {
             >
               {isUploading ? "Uploading…" : "Upload photo"}
             </button>
-            {draft.profile_photo_url && (
+            {draft.photo_url && (
               <button
                 type="button"
                 onClick={() => {
                   setSuccess(null);
                   setError(null);
-                  setDraft((p) => ({ ...p, profile_photo_url: null }));
+                  setDraft((p) => ({ ...p, photo_url: null }));
                 }}
                 disabled={isUploading || isPending}
                 className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
@@ -268,30 +269,8 @@ export function PlayerEditor(props: { player: Player }) {
       )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Name"
-          value={draft.name}
-          onChange={(v) => {
-            setSuccess(null);
-            setError(null);
-            setDraft((p) => ({ ...p, name: v }));
-          }}
-          placeholder="Player name"
-          requiredMissing={missing.name}
-          helperText={missing.name ? "Needs to be put in." : undefined}
-        />
-        <Field
-          label="Team / level"
-          value={draft.team_level ?? ""}
-          onChange={(v) => {
-            setSuccess(null);
-            setError(null);
-            setDraft((p) => ({ ...p, team_level: v || null }));
-          }}
-          placeholder="Team / level"
-          requiredMissing={missing.teamLevel}
-          helperText={missing.teamLevel ? "Needs to be put in." : undefined}
-        />
+        <Field label="Name" value={draft.name} onChange={() => {}} disabled helperText="Managed by Coach David." />
+        <Field label="Team / level" value={draft.team ?? ""} onChange={() => {}} disabled helperText="Managed by Coach David." />
         <Field
           label="Birthday"
           value={draft.birthdate ?? ""}
@@ -302,8 +281,15 @@ export function PlayerEditor(props: { player: Player }) {
           }}
           type="date"
           placeholder="YYYY-MM-DD"
+          disabled={Boolean(props.player.crmBirthday)}
           requiredMissing={missing.birthdate}
-          helperText={missing.birthdate ? "Needs to be put in." : undefined}
+          helperText={
+            props.player.crmBirthday
+              ? "Managed by Coach David."
+              : missing.birthdate
+                ? "Needs to be put in."
+                : undefined
+          }
         />
         <Field
           label="Computed (age / birth year / age group)"
@@ -320,11 +306,11 @@ export function PlayerEditor(props: { player: Player }) {
         />
         <Field
           label="Primary position"
-          value={draft.primary_position ?? ""}
+          value={draft.position ?? ""}
           onChange={(v) => {
             setSuccess(null);
             setError(null);
-            setDraft((p) => ({ ...p, primary_position: v || null }));
+            setDraft((p) => ({ ...p, position: v || null }));
           }}
           placeholder="e.g. CM"
         />
@@ -361,6 +347,26 @@ export function PlayerEditor(props: { player: Player }) {
           placeholder="e.g. Youth M"
           requiredMissing={missing.shirtSize}
           helperText={missing.shirtSize ? "Needs to be put in." : undefined}
+        />
+        <TextArea
+          label="Strengths"
+          value={draft.strengths ?? ""}
+          onChange={(v) => {
+            setSuccess(null);
+            setError(null);
+            setDraft((p) => ({ ...p, strengths: v || null }));
+          }}
+          placeholder="What this player does well"
+        />
+        <TextArea
+          label="Focus areas"
+          value={draft.focus_areas ?? ""}
+          onChange={(v) => {
+            setSuccess(null);
+            setError(null);
+            setDraft((p) => ({ ...p, focus_areas: v || null }));
+          }}
+          placeholder="What this player wants to work on"
         />
         <TextArea
           label="Location"
@@ -400,27 +406,22 @@ export function PlayerEditor(props: { player: Player }) {
             setError(null);
             setSuccess(null);
 
-            const name = String(draft.name ?? "").trim();
-            if (!name) {
-              setError("Name is required.");
-              return;
-            }
-
             startTransition(async () => {
               try {
                 const res = await fetch(`/api/players/${draft.id}`, {
                   method: "PATCH",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({
-                    name,
-                    birthdate: draft.birthdate,
-                    team_level: draft.team_level,
-                    primary_position: draft.primary_position,
+                    // Birthday is sent only while the CRM has none.
+                    ...(props.player.crmBirthday ? {} : { birthdate: draft.birthdate }),
+                    position: draft.position,
                     secondary_position: draft.secondary_position,
                     dominant_foot: draft.dominant_foot,
+                    photo_url: draft.photo_url,
+                    strengths: draft.strengths,
+                    focus_areas: draft.focus_areas,
                     shirt_size: draft.shirt_size,
                     location: draft.location,
-                    profile_photo_url: draft.profile_photo_url,
                   }),
                 });
 
