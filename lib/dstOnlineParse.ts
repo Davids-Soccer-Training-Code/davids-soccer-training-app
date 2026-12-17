@@ -5,6 +5,17 @@ export type DstState = {
   lessons: { number: number; title: string; completedAt: string }[];
   nextLesson: { number: number; title: string } | null;
   certificate: { serial: string; issuedAt: string; url: string } | null;
+  /** All 12 lessons with module and one-line goal. Older DST Online versions omit it: then []. */
+  outline: DstOutlineLesson[];
+};
+
+export type DstOutlineLesson = {
+  number: number;
+  title: string;
+  objective: string;
+  module: number;
+  moduleTitle: string;
+  url: string | null;
 };
 
 type Obj = Record<string, unknown>;
@@ -69,7 +80,24 @@ export function parseDstState(json: unknown): DstState | null {
     certificate = { serial: k.serial, issuedAt: k.issuedAt, url: k.url };
   }
 
-  return { link, code, course: { title: c.title, url: c.url, totalLessons: c.totalLessons }, lessons, nextLesson, certificate };
+  return {
+    link, code, course: { title: c.title, url: c.url, totalLessons: c.totalLessons }, lessons, nextLesson, certificate,
+    outline: parseOutline(json.outline),
+  };
+}
+
+/** Lenient: the outline is display-only, so a bad entry is skipped rather than failing the whole state. */
+function parseOutline(v: unknown): DstOutlineLesson[] {
+  if (!Array.isArray(v)) return [];
+  const out: DstOutlineLesson[] = [];
+  for (const x of v) {
+    if (!isObj(x) || !isInt(x.number) || !isStr(x.title) || !isStr(x.objective) || !isInt(x.module) || !isStr(x.moduleTitle)) continue;
+    out.push({
+      number: x.number, title: x.title, objective: x.objective, module: x.module, moduleTitle: x.moduleTitle,
+      url: safeUrl(x.url) ? x.url : null,
+    });
+  }
+  return out.sort((a, b) => a.number - b.number);
 }
 
 export type DstSnapshot = { status: "not_eligible" } | { status: "unreachable" } | { status: "ok"; state: DstState };

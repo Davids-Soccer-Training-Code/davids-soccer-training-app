@@ -12,7 +12,7 @@ const valid = () => ({
 });
 
 test("parseDstState accepts a full valid payload", () => {
-  assert.deepEqual(parseDstState(valid()), valid());
+  assert.deepEqual(parseDstState(valid()), { ...valid(), outline: [] });
 });
 
 test("parseDstState accepts unlinked player with open code", () => {
@@ -68,4 +68,20 @@ test("onlineLessonDates maps completed lessons to Arizona dates", () => {
   assert.deepEqual(onlineLessonDates({ status: "ok", state: st }), [{ number: 1, title: "Intro", date: "2026-12-17" }]);
   assert.deepEqual(onlineLessonDates({ status: "unreachable" }), []);
   assert.deepEqual(onlineLessonDates({ status: "not_eligible" }), []);
+});
+
+test("parseDstState reads the lesson outline leniently", () => {
+  assert.deepEqual(parseDstState(valid())?.outline, []); // older DST Online: no outline
+  const s = parseDstState({
+    ...valid(),
+    outline: [
+      { number: 2, title: "Ball Mastery", objective: "Touches.", module: 1, moduleTitle: "Foundation", url: "https://online.example.com/l/2" },
+      { number: 1, title: "Know Yourself", objective: "Start.", module: 1, moduleTitle: "Foundation", url: "javascript:alert(1)" },
+      { number: "3", title: "bad" },
+    ],
+  });
+  assert.equal(s?.outline.length, 2);
+  assert.deepEqual(s?.outline.map((l) => l.number), [1, 2]);
+  assert.equal(s?.outline[0].url, null);
+  assert.equal(s?.outline[1].url, "https://online.example.com/l/2");
 });

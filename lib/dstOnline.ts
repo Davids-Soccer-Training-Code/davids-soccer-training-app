@@ -53,14 +53,15 @@ function rememberStateFailure(crmPlayerId: number): void {
 }
 
 /**
- * Cached 60s per player on success. A failure is remembered in-process for 30s per player, so a hung
- * DST Online costs at most one 4s wait per player per 30s instead of one per page view.
+ * Always fresh, so a page refresh shows the current course status (the partner GET is a few small
+ * queries). A failure is remembered in-process for 30s per player, so a hung DST Online costs at most
+ * one 4s wait per player per 30s instead of one per page view.
  */
 export async function getDstState(crmPlayerId: number): Promise<DstState | null> {
   const failedAt = stateFailures.get(crmPlayerId);
   if (failedAt !== undefined && Date.now() - failedAt < FAILURE_TTL_MS) return null;
 
-  const res = await call(`/players/${crmPlayerId}`, { next: { revalidate: 60, tags: [`dst-${crmPlayerId}`] } });
+  const res = await call(`/players/${crmPlayerId}`, { cache: "no-store" });
   const state = res?.ok ? parseDstState(await res.json().catch(() => null)) : null;
   if (!state) rememberStateFailure(crmPlayerId);
   return state;

@@ -343,3 +343,53 @@ html.dark .dst .avatar{border-color:#1d3a2e}
 .dst .dst-links{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .dst .btn:disabled{opacity:.6;cursor:default}
 html.dark .dst .dst-code{background:#10241c;border-color:#1d5a42;color:#7fe0b8}
+/* DST Online course page */
+.dst .online-hero{grid-template-columns:minmax(0,1fr) auto}
+.dst .online-actions{gap:8px;margin-top:14px;flex-wrap:wrap}
+.dst .up-next{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;margin-bottom:15px;border-color:#bfe3e3;background:linear-gradient(110deg,#fff 40%,#effafa 100%)}
+.dst .up-next h3{font-size:17px;letter-spacing:-.3px;margin:9px 0 5px}
+.dst .up-next p{margin:0;color:var(--muted);font-size:13px;max-width:62ch}
+.dst .section-intro{margin:22px 0 12px}
+.dst .section-intro h2{font-size:16px;margin:0 0 3px;letter-spacing:-.3px}
+.dst .section-intro p{margin:0;font-size:12.5px}
+.dst .modules{display:grid;gap:13px;margin-bottom:15px}
+.dst .module{padding:17px 18px}
+.dst .module.current{border-color:#bfe3e3;box-shadow:0 0 0 3px #e3f5f566}
+.dst .module-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:13px}
+.dst .module-label{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#00845c}
+.dst .module h3{font-size:16px;margin:3px 0 0;letter-spacing:-.3px}
+.dst .module-progress{display:grid;gap:5px;min-width:150px;text-align:right;font-size:11.5px}
+.dst .lesson-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dst .lesson-card{display:flex;flex-direction:column;gap:4px;border:1px solid var(--border);border-radius:10px;padding:13px 13px 14px;background:#fbfcfc;transition:border-color .15s,box-shadow .15s}
+.dst a.lesson-card:hover{border-color:#9fd3bb;box-shadow:0 2px 10px #0f3a2614}
+.dst a.lesson-card:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.dst .lesson-card.done{background:#f3fbf6;border-color:#cfeadb}
+.dst .lesson-card.next{background:#fff;border:1.5px solid #6cc1c2;box-shadow:0 2px 12px #0f8b8d1a}
+.dst .lesson-card.locked h4,.dst .lesson-card.locked p{opacity:.72}
+.dst .lesson-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.dst .lesson-num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:750;background:#eef2ef;color:#5f7268;flex:0 0 28px}
+.dst .lesson-card.done .lesson-num{background:var(--green);color:#fff}
+.dst .lesson-card.next .lesson-num{background:var(--teal);color:#fff}
+.dst .lesson-week{font-size:10.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.35px}
+.dst .lesson-card h4{font-size:13.5px;margin:0;line-height:1.3;letter-spacing:-.15px}
+.dst .lesson-card p{font-size:12px;color:var(--muted);margin:2px 0 0;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dst .certificate-card{display:flex;align-items:center;gap:14px;padding:16px 18px}
+.dst .certificate-card .cert-body{flex:1}
+.dst .certificate-card h3{font-size:14.5px;margin:0 0 2px}
+.dst .certificate-card p{margin:0;font-size:12.5px}
+.dst .cert-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:#f0f3f4;color:#7b8a92;flex:0 0 40px}
+.dst .certificate-card.earned{border-color:#f0d49a;background:linear-gradient(110deg,#fff 40%,#fff8e8 100%)}
+.dst .certificate-card.earned .cert-icon{background:var(--orange-bg);color:var(--orange)}
+@media(max-width:900px){.dst .lesson-grid{grid-template-columns:minmax(0,1fr)}.dst .online-hero{grid-template-columns:minmax(0,1fr)}.dst .up-next{flex-direction:column;align-items:flex-start}}
+@media(max-width:600px){.dst .module-head{flex-direction:column;align-items:flex-start}.dst .module-progress{text-align:left;width:100%}}
+html.dark .dst .up-next{background:linear-gradient(110deg,#141a22 40%,#0f2a2b 100%);border-color:#1f4d4e}
+html.dark .dst .module.current{border-color:#1f4d4e;box-shadow:0 0 0 3px #0f2a2b}
+html.dark .dst .module-label{color:#4fd1a0}
+html.dark .dst .lesson-card{background:#111820;border-color:#26323a}
+html.dark .dst a.lesson-card:hover{border-color:#2f6b55;box-shadow:none}
+html.dark .dst .lesson-card.done{background:#0f2119;border-color:#1d4535}
+html.dark .dst .lesson-card.next{background:#141a22;border-color:#2b8a8c}
+html.dark .dst .lesson-num{background:#1c2630;color:var(--muted)}
+html.dark .dst .lesson-card h4,html.dark .dst .module h3,html.dark .dst .up-next h3,html.dark .dst .certificate-card h3,html.dark .dst .section-intro h2{color:var(--ink)}
+html.dark .dst .cert-icon{background:#1c2630;color:var(--muted)}
+html.dark .dst .certificate-card.earned{background:linear-gradient(110deg,#141a22 40%,#2e2412 100%);border-color:#5a4720}
