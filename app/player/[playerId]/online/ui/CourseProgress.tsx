@@ -150,7 +150,7 @@ export function CourseProgress({
         </div>
         <div className="hero-count">
           <div className="ring" style={{ "--p": `${pct}%` } as CSSProperties}>
-            <div className="ring-inner">{pct}%<small>complete</small></div>
+            <div className="ring-inner"><div>{pct}%<small>complete</small></div></div>
           </div>
           <div>
             <strong>{doneCount} / {total}</strong>

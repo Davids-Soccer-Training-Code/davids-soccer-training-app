@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
 import { ChevronRight, AlertCircle } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
@@ -146,62 +147,98 @@ export default async function PlayerDashboardPage(props: {
       )}
 
       {/* Stats */}
-      <div className="stats">
-        {pkg ? (
-          <Stat
-            icon={<Icon name="CalendarCheck" />}
-            tone="green"
-            label="Private training"
-            value={`${pkg.usage.completed} / ${pkg.usage.total}`}
-            percent={pkg.usage.total > 0 ? (pkg.usage.completed / pkg.usage.total) * 100 : 0}
-            caption={remainingLabel}
-          />
-        ) : (
-          <Stat
-            icon={<Icon name="CalendarCheck" />}
-            tone="green"
-            label="Private training"
-            value={String(pastSessions.length)}
-            percent={0}
-            caption="sessions completed"
-          />
-        )}
-        <Stat
-          icon={<Icon name="ChartNoAxesCombined" />}
-          tone="blue"
-          label="Performance tests"
-          value={String(tests.length)}
-          percent={tests.length >= 3 ? 100 : (tests.length / 3) * 100}
-          caption={`${tests.length} personalized tests tracked`}
-        />
-        <Stat
-          icon={<Icon name="ClipboardList" />}
-          tone="purple"
-          label="Development reviews"
-          value={`${reviewsDone} / 3`}
-          percent={(reviewsDone / 3) * 100}
-          caption={reviewCaption}
-        />
-        {filmAllowance > 0 ? (
-          <Stat
-            icon={<Icon name="Video" />}
-            tone="orange"
-            label="Film analysis"
-            value={`${filmUsed} / ${filmAllowance}`}
-            percent={(filmUsed / filmAllowance) * 100}
-            caption={`${Math.max(0, filmAllowance - filmUsed)} review${filmAllowance - filmUsed === 1 ? "" : "s"} remaining`}
-          />
-        ) : (
-          <Stat
-            icon={<Icon name="Video" />}
-            tone="orange"
-            label="Last session"
-            value={lastSession ? formatDate(lastSession) : "\u2014"}
-            percent={0}
-            caption={lastSession ? "Most recent private session" : "No sessions yet"}
-          />
-        )}
-      </div>
+      {(() => {
+        const onProgram = Boolean(pkg?.config);
+        const cards: ReactNode[] = [
+          pkg ? (
+            <Stat
+              key="training"
+              icon={<Icon name="CalendarCheck" />}
+              tone="green"
+              label="Private training"
+              value={`${pkg.usage.completed} / ${pkg.usage.total}`}
+              percent={pkg.usage.total > 0 ? (pkg.usage.completed / pkg.usage.total) * 100 : 0}
+              caption={remainingLabel}
+            />
+          ) : (
+            <Stat
+              key="training"
+              icon={<Icon name="CalendarCheck" />}
+              tone="green"
+              label="Private training"
+              value={String(pastSessions.length)}
+              percent={0}
+              caption="sessions completed"
+            />
+          ),
+        ];
+        if (onProgram || tests.length > 0) {
+          cards.push(
+            <Stat
+              key="tests"
+              icon={<Icon name="ChartNoAxesCombined" />}
+              tone="blue"
+              label="Performance tests"
+              value={String(tests.length)}
+              percent={onProgram ? (tests.length >= 3 ? 100 : (tests.length / 3) * 100) : 0}
+              caption={`${tests.length} personalized ${tests.length === 1 ? "test" : "tests"} tracked`}
+            />,
+          );
+        }
+        if (onProgram) {
+          cards.push(
+            <Stat
+              key="reviews"
+              icon={<Icon name="ClipboardList" />}
+              tone="purple"
+              label="Development reviews"
+              value={`${reviewsDone} / 3`}
+              percent={(reviewsDone / 3) * 100}
+              caption={reviewCaption}
+            />,
+          );
+        } else if (reports.length > 0) {
+          cards.push(
+            <Stat
+              key="reviews"
+              icon={<Icon name="ClipboardList" />}
+              tone="purple"
+              label="Development reviews"
+              value={String(reports.length)}
+              percent={0}
+              caption={`${reports.length === 1 ? "review" : "reviews"} from your coach`}
+            />,
+          );
+        }
+        cards.push(
+          filmAllowance > 0 ? (
+            <Stat
+              key="film"
+              icon={<Icon name="Video" />}
+              tone="orange"
+              label="Film analysis"
+              value={`${filmUsed} / ${filmAllowance}`}
+              percent={(filmUsed / filmAllowance) * 100}
+              caption={`${Math.max(0, filmAllowance - filmUsed)} review${filmAllowance - filmUsed === 1 ? "" : "s"} remaining`}
+            />
+          ) : (
+            <Stat
+              key="film"
+              icon={<Icon name="Video" />}
+              tone="orange"
+              label="Last session"
+              value={lastSession ? formatDate(lastSession) : "\u2014"}
+              percent={0}
+              caption={lastSession ? "Most recent private session" : "No sessions yet"}
+            />
+          ),
+        );
+        return (
+          <div className="stats" style={{ "--cols": cards.length } as CSSProperties}>
+            {cards}
+          </div>
+        );
+      })()}
 
       <div className="columns">
         <div>
@@ -218,6 +255,7 @@ export default async function PlayerDashboardPage(props: {
             <Calendar events={events} today={today} />
           </section>
 
+          {(pkg?.config || tests.length > 0) && (
           <section className="card progress-card">
             <SectionHead
               title="Personalized performance tests"
@@ -262,6 +300,7 @@ export default async function PlayerDashboardPage(props: {
               </div>
             )}
           </section>
+          )}
         </div>
 
         <div className="stack">

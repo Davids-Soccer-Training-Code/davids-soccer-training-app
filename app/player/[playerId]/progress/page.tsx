@@ -1,7 +1,7 @@
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { loadProgramFor } from "@/lib/program/data";
 import { Icon } from "@/app/ui/program/Icon";
-import { PageTop, Pill, SectionHead } from "@/app/ui/program/bits";
+import { PackageNeeded, PageTop, Pill, SectionHead } from "@/app/ui/program/bits";
 import { TestChart } from "@/app/ui/program/TestChart";
 import { changeFromBaseline, formatScore } from "@/lib/program/rules";
 
@@ -28,6 +28,20 @@ export default async function PlayerProgressPage(props: {
     .flatMap((t) => t.results.map((r) => r.date))
     .sort()
     .pop();
+
+  if (!snap.pkg?.config && tests.length === 0) {
+    return (
+      <div>
+        <PageTop title="Testing & Progress" sub="Personalized tests built around your development goals." />
+        <PackageNeeded
+          icon="ChartNoAxesCombined"
+          feature="Testing & progress"
+          detail="Your coach sets up to three personalized tests and tracks how your scores improve from your starting point."
+          playerId={playerId}
+        />
+      </div>
+    );
+  }
 
   return (
     <div>

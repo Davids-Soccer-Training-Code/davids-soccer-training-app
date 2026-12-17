@@ -27,14 +27,33 @@ export default async function PlayerOnlinePage(props: {
 
   return (
     <div>
-      <PageTop title="DST Online" sub="Your at-home course for The Complete Player Program." />
+      <PageTop
+        title="DST Online"
+        sub={
+          dst.status === "not_eligible"
+            ? "At-home soccer training from David\u2019s Soccer Training."
+            : "Your at-home course for The Complete Player Program."
+        }
+      />
 
       {dst.status === "not_eligible" && (
-        <section className="card">
-          <p>The DST Online course comes with The Complete Player Program.</p>
-          <a className="btn" href={baseUrl} target="_blank" rel="noopener noreferrer">
-            Visit DST Online <Icon name="ArrowUpRight" size={14} />
-          </a>
+        <section className="card hero online-hero">
+          <div>
+            <div className="program-label"><Icon name="GraduationCap" size={14} /> DST ONLINE</div>
+            <h2>You can still check it out</h2>
+            <p>
+              DST Online is open to every player, with or without a training package. Make an account
+              and look around the at-home lessons and drills.
+            </p>
+            <p style={{ marginTop: 8 }}>
+              The full 12-lesson Complete Player course unlocks automatically with The Complete Player Program.
+            </p>
+            <div className="row online-actions">
+              <a className="btn primary" href={baseUrl} target="_blank" rel="noopener noreferrer">
+                Visit DST Online <Icon name="ArrowUpRight" size={14} />
+              </a>
+            </div>
+          </div>
         </section>
       )}
 

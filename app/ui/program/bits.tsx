@@ -1,7 +1,7 @@
 import Link from "next/link";
 import "./program.css";
 import type { CalendarEvent, EventKind } from "@/lib/program/rules";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 export const KIND_TONE: Record<EventKind, "green" | "blue" | "purple" | "orange" | "teal"> = {
   session: "green",
@@ -129,5 +129,35 @@ export function EventRow({ e, href }: { e: CalendarEvent; href?: string }) {
     </Link>
   ) : (
     <div className="event-row">{inner}</div>
+  );
+}
+
+/** Shown on program-only pages (film, testing) for players with no 6- or 12-week program. */
+export function PackageNeeded({
+  icon,
+  feature,
+  detail,
+  playerId,
+}: {
+  icon: IconName;
+  feature: string;
+  detail: string;
+  playerId: string;
+}) {
+  return (
+    <section className="card package-needed">
+      <span className="package-needed-icon"><Icon name={icon} size={24} /></span>
+      <h2>{feature} comes with a training program</h2>
+      <p>{detail}</p>
+      <ul className="package-options">
+        <li><strong>6-Week Program</strong><span>Private sessions, personalized tests and development reviews</span></li>
+        <li><strong>12-Week Program</strong><span>Everything in 6 weeks, plus a film review</span></li>
+        <li><strong>The Complete Player Program</strong><span>12 weeks, 2 film reviews and the DST Online course</span></li>
+      </ul>
+      <p className="subtle">Ask your coach about starting a program. Until then, you can still look around DST Online.</p>
+      <Link className="btn primary" href={`/player/${playerId}/online`}>
+        Check out DST Online <Icon name="ArrowUpRight" size={14} />
+      </Link>
+    </section>
   );
 }

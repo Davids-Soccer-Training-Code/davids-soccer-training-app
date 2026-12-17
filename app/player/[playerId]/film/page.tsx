@@ -2,7 +2,7 @@ import { requirePlayerPage } from "@/lib/requirePlayer";
 import { loadProgramFor, type FilmRow } from "@/lib/program/data";
 import { parseYouTubeId } from "@/lib/program/rules";
 import { Icon } from "@/app/ui/program/Icon";
-import { PageTop, Pill, SectionHead, shortDate } from "@/app/ui/program/bits";
+import { PackageNeeded, PageTop, Pill, SectionHead, shortDate } from "@/app/ui/program/bits";
 import { FilmUploader } from "./ui/FilmUploader";
 
 const BLOB_HOST_SUFFIX = ".public.blob.vercel-storage.com";
@@ -133,6 +133,20 @@ export default async function PlayerFilmPage(props: { params: Promise<{ playerId
   const placeholders = hasAllowance
     ? Array.from({ length: remaining }, (_, i) => filmUsed + i + 1)
     : [];
+
+  if (!snap.pkg?.config && film.length === 0) {
+    return (
+      <div>
+        <PageTop title="Film Analysis" sub="Upload any soccer footage and receive personalized coach feedback." />
+        <PackageNeeded
+          icon="Video"
+          feature="Film analysis"
+          detail="Send game or training footage and get a personalized video breakdown from your coach."
+          playerId={playerId}
+        />
+      </div>
+    );
+  }
 
   return (
     <div>
