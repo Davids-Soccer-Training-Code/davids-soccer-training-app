@@ -2,6 +2,7 @@ import { Settings } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { PlayerEditor } from "@/app/player/[playerId]/ui/PlayerEditor";
+import { ThemeToggle } from "@/app/components/theme/ThemeToggle";
 
 export default async function PlayerSettingsPage(props: {
   params: Promise<{ playerId: string }>;
@@ -21,6 +22,10 @@ export default async function PlayerSettingsPage(props: {
             Update your player&apos;s profile and basic info.
           </p>
         </div>
+      </div>
+
+      <div className="mb-6">
+        <ThemeToggle />
       </div>
 
       <PlayerEditor

@@ -12,12 +12,7 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+@custom-variant dark (&:where(.dark, .dark *));
 
 body {
   background: var(--background);
@@ -144,3 +139,113 @@ textarea::placeholder {
   color: #047857;
   text-decoration: underline;
 }
+
+/* ---------- Dark mode ----------
+   Turned on by the "dark" class on <html> (Settings toggle, saved per device).
+   The app is styled with light Tailwind colors, so dark mode remaps them here
+   instead of adding dark: classes to every component. Grays are inverted
+   (works for text and backgrounds alike); light color tints become dark
+   tints; dark colored text becomes light. */
+html.dark {
+  color-scheme: dark;
+  --background: #0b0f14;
+  --foreground: #e5e7eb;
+
+  --color-gray-50: #10151c;
+  --color-gray-100: #1a212b;
+  --color-gray-200: #2a323e;
+  --color-gray-300: #3b4554;
+  --color-gray-400: #6b7585;
+  --color-gray-500: #9aa3b1;
+  --color-gray-600: #b3bbc7;
+  --color-gray-700: #cdd3dc;
+  --color-gray-800: #e1e5eb;
+  --color-gray-900: #f1f3f6;
+  --color-gray-950: #f9fafb;
+
+  --color-emerald-50: #0e2a20;
+  --color-emerald-100: #12382a;
+  --color-emerald-200: #1d4c3a;
+  --color-emerald-300: #2b6a51;
+  --color-red-50: #2c1215;
+  --color-red-100: #3d171b;
+  --color-red-200: #5a2026;
+  --color-red-300: #7a2a31;
+  --color-amber-50: #2b2010;
+  --color-amber-100: #3a2b12;
+  --color-amber-200: #57401a;
+  --color-yellow-50: #2a2610;
+  --color-yellow-200: #514816;
+  --color-orange-50: #2d1c10;
+  --color-orange-200: #5a3518;
+  --color-blue-50: #101d33;
+  --color-blue-100: #142545;
+  --color-blue-200: #1d3563;
+  --color-blue-300: #284a85;
+  --color-sky-50: #0d2230;
+  --color-sky-200: #173f57;
+}
+
+html.dark body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+html.dark .bg-white { background-color: #141a22; }
+html.dark .bg-white\/80 { background-color: rgb(20 26 34 / 0.8); }
+html.dark .bg-white\/90 { background-color: rgb(20 26 34 / 0.9); }
+html.dark .text-black { color: #f1f3f6; }
+
+/* Dark surfaces stay dark when the gray scale flips. */
+html.dark .bg-gray-800 { background-color: #1f2937; }
+html.dark .bg-gray-900 { background-color: #0f172a; }
+html.dark .bg-gray-800 .text-white,
+html.dark .bg-gray-900 .text-white { color: #ffffff; }
+
+/* Dark colored text becomes light so it reads on dark backgrounds. */
+html.dark .text-emerald-600 { color: #34d399; }
+html.dark .text-emerald-700 { color: #6ee7b7; }
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 { color: #a7f3d0; }
+html.dark .text-red-600 { color: #f87171; }
+html.dark .text-red-700,
+html.dark .text-red-800 { color: #fca5a5; }
+html.dark .text-amber-700,
+html.dark .text-amber-800 { color: #fcd34d; }
+html.dark .text-blue-700 { color: #93c5fd; }
+html.dark .text-sky-700 { color: #7dd3fc; }
+
+html.dark input,
+html.dark textarea,
+html.dark select,
+html.dark option {
+  color: #e5e7eb;
+}
+html.dark input:not([class*="bg-"]),
+html.dark textarea:not([class*="bg-"]),
+html.dark select:not([class*="bg-"]) {
+  background-color: #141a22;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7b8494;
+}
+
+html.dark .feedback-markdown h1,
+html.dark .feedback-markdown h2,
+html.dark .feedback-markdown h3,
+html.dark .feedback-markdown h4,
+html.dark .feedback-markdown h5,
+html.dark .feedback-markdown h6,
+html.dark .feedback-markdown strong { color: #f1f3f6; }
+html.dark .feedback-markdown th { background: #0e2a20; }
+html.dark .feedback-markdown th,
+html.dark .feedback-markdown td,
+html.dark .feedback-markdown table { border-color: #2a323e; }
+html.dark .feedback-markdown blockquote { color: #cdd3dc; }
+html.dark .feedback-markdown code { background: #1a212b; }
+html.dark .feedback-markdown a { color: #6ee7b7; }
+
+html.dark .from-white { --tw-gradient-from: #0b0f14; }
+html.dark .via-white { --tw-gradient-via: #0b0f14; }
+html.dark .to-white { --tw-gradient-to: #0b0f14; }
