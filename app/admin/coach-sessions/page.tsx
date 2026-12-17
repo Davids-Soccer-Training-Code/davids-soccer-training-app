@@ -11,11 +11,8 @@ import { requireStaffPage } from "@/lib/requireStaff";
 
 export const dynamic = "force-dynamic";
 
-// `appId` is the app-side account uuid (players.id / parents.id), or null when
-// the CRM person has no linked account in this app. `crmId` is the CRM player,
-// which every player on a session has — it's what the name links to, so the
-// link works even for someone with no app account yet.
-type PlayerRef = { appId: string | null; crmId: number; name: string };
+// `crmId` is the CRM player; it's what the name links to.
+type PlayerRef = { crmId: number; name: string };
 
 type Row = {
   staff_slug: string | null;
@@ -61,7 +58,7 @@ export default async function CoachSessionsPage() {
         p.id AS crm_parent_id,
         p.name AS parent_name,
         COALESCE(
-          json_agg(json_build_object('appId', app.id, 'crmId', pl.id, 'name', pl.name)
+          json_agg(json_build_object('crmId', pl.id, 'name', pl.name)
                    ORDER BY pl.name)
             FILTER (WHERE pl.id IS NOT NULL),
           '[]'
@@ -74,7 +71,6 @@ export default async function CoachSessionsPage() {
       LEFT JOIN crm_parents p ON p.id = s.parent_id
       LEFT JOIN crm_session_attendees a ON a.source = 'regular' AND a.session_id = s.id
       LEFT JOIN crm_players pl ON pl.id = a.player_id
-      LEFT JOIN players app ON app.crm_player_id = pl.id
       WHERE s.cancelled IS NOT TRUE
         AND (s.session_date::timestamptz) >= now() - interval '3 hours'
       GROUP BY s.id, st.slug, p.id, p.name
@@ -88,7 +84,7 @@ export default async function CoachSessionsPage() {
         p.id AS crm_parent_id,
         p.name AS parent_name,
         COALESCE(
-          json_agg(json_build_object('appId', app.id, 'crmId', pl.id, 'name', pl.name)
+          json_agg(json_build_object('crmId', pl.id, 'name', pl.name)
                    ORDER BY pl.name)
             FILTER (WHERE pl.id IS NOT NULL),
           '[]'
@@ -101,7 +97,6 @@ export default async function CoachSessionsPage() {
       LEFT JOIN crm_parents p ON p.id = s.parent_id
       LEFT JOIN crm_session_attendees a ON a.source = 'first' AND a.session_id = s.id
       LEFT JOIN crm_players pl ON pl.id = a.player_id
-      LEFT JOIN players app ON app.crm_player_id = pl.id
       WHERE s.cancelled IS NOT TRUE
         AND (s.session_date::timestamptz) >= now() - interval '3 hours'
       GROUP BY s.id, st.slug, p.id, p.name

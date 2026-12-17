@@ -76,18 +76,18 @@ export async function POST(req: NextRequest) {
   const challengeTitle = (title as string).trim();
   const appUrl = process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
 
-  // Fire SMS to all players who have at least one published session
+  // Fire SMS to app families who trained in the last 30 days
   Promise.resolve()
     .then(async () => {
       const contacts = (await sql`
-        SELECT DISTINCT pa.phone, pl.id AS player_id, pl.name AS player_name
-        FROM players pl
-        JOIN parents pa ON pa.id = pl.parent_id
-        JOIN crm_parents cp ON cp.id = pa.crm_parent_id
-        WHERE pa.phone IS NOT NULL
+        SELECT DISTINCT pa.phone, pl.id::text AS player_id, btrim(pl.name) AS player_name
+        FROM crm_players pl
+        JOIN crm_parents pa ON pa.id = pl.parent_id
+        WHERE pa.app_enabled = true
+          AND nullif(btrim(pa.phone), '') IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM crm_sessions cs
-            WHERE cs.parent_id = cp.id
+            WHERE cs.parent_id = pa.id
               AND cs.cancelled = false
               AND cs.session_date >= (CURRENT_TIMESTAMP - INTERVAL '30 days')
           )

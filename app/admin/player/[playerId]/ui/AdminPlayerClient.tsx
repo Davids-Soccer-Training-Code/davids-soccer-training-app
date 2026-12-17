@@ -13,8 +13,10 @@ type Player = {
   parent_id: string;
   name: string;
   birthdate: string | null;
+  birthdate_locked: boolean;
   birth_year: number | null;
   team_level: string | null;
+  gender: string | null;
   primary_position: string | null;
   secondary_position: string | null;
   dominant_foot: string | null;
@@ -24,21 +26,7 @@ type Player = {
   strengths: string | null;
   focus_areas: string | null;
   long_term_development_notes: string | null;
-  first_touch_rating: number | null;
-  first_touch_notes: string | null;
-  one_v_one_ability_rating: number | null;
-  one_v_one_ability_notes: string | null;
-  passing_technique_rating: number | null;
-  passing_technique_notes: string | null;
-  shot_technique_rating: number | null;
-  shot_technique_notes: string | null;
-  vision_recognition_rating: number | null;
-  vision_recognition_notes: string | null;
-  great_soccer_habits_rating: number | null;
-  great_soccer_habits_notes: string | null;
-  notes_last_auto_refresh_at: string | null;
-  created_at: string;
-  updated_at: string;
+  in_privates: boolean;
 };
 
 type PlayerTest = {
@@ -281,60 +269,6 @@ function TextArea({
   );
 }
 
-function SkillRatingRow({
-  label,
-  rating,
-  notes,
-  onRatingChange,
-  onNotesChange,
-}: {
-  label: string;
-  rating: number | null;
-  notes: string | null;
-  onRatingChange: (value: number | null) => void;
-  onNotesChange: (value: string | null) => void;
-}) {
-  return (
-    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
-      <div className="text-sm font-semibold text-gray-900">{label}</div>
-      <div className="mt-3 grid gap-3 md:grid-cols-[160px_1fr]">
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wide text-gray-600">
-            Rating (1-5)
-          </label>
-          <select
-            value={rating === null ? "" : String(rating)}
-            onChange={(e) => {
-              const value = e.target.value;
-              onRatingChange(value ? Number(value) : null);
-            }}
-            className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
-          >
-            <option value="">No rating</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wide text-gray-600">
-            Notes
-          </label>
-          <textarea
-            value={notes ?? ""}
-            onChange={(e) => onNotesChange(e.target.value || null)}
-            rows={3}
-            placeholder="Coach notes..."
-            className="w-full resize-y rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-gray-800 placeholder:text-gray-500 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function formatDateLabel(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -343,6 +277,7 @@ function formatDateLabel(value: string) {
 
 export default function AdminPlayerClient(props: {
   params: Promise<{ playerId: string }>;
+  crmContactUrl: string;
 }) {
   const [isPending, startTransition] = useTransition();
 
@@ -1039,23 +974,29 @@ export default function AdminPlayerClient(props: {
               )}
 
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Field label="Name (from the CRM)" value={draft.name} onChange={() => {}} disabled />
                 <Field
-                  label="Name"
-                  value={draft.name}
-                  onChange={(v) => setDraft({ ...draft, name: v })}
-                />
-                <Field
-                  label="Team / level"
+                  label="Team / level (from the CRM)"
                   value={draft.team_level ?? ""}
-                  onChange={(v) =>
-                    setDraft({ ...draft, team_level: v || null })
-                  }
+                  onChange={() => {}}
+                  disabled
                 />
                 <Field
-                  label="Birthday"
+                  label="Gender (from the CRM)"
+                  value={draft.gender ?? ""}
+                  onChange={() => {}}
+                  disabled
+                />
+                <Field
+                  label={
+                    draft.birthdate_locked
+                      ? "Birthday (from the CRM)"
+                      : "Birthday"
+                  }
                   value={draft.birthdate ?? ""}
                   onChange={(v) => setDraft({ ...draft, birthdate: v || null })}
                   type="date"
+                  disabled={draft.birthdate_locked}
                 />
                 <Field
                   label="Computed (age / birth year / age group)"
@@ -1119,6 +1060,26 @@ export default function AdminPlayerClient(props: {
                     understand travel distance.
                   </p>
                 </div>
+                <div className="sm:col-span-2">
+                  <TextArea
+                    label="Development notes"
+                    value={draft.long_term_development_notes ?? ""}
+                    onChange={(v) =>
+                      setDraft({ ...draft, long_term_development_notes: v || null })
+                    }
+                    placeholder="Coach notes for this player"
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-sm font-medium text-gray-700 sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={draft.in_privates}
+                    onChange={(e) =>
+                      setDraft({ ...draft, in_privates: e.target.checked })
+                    }
+                  />
+                  In private sessions
+                </label>
               </div>
 
 
@@ -1993,11 +1954,6 @@ export default function AdminPlayerClient(props: {
                     setMsg(null);
                     setErrMsg(null);
 
-                    const name = draft.name.trim();
-                    if (!name) {
-                      setErrMsg("Name is required.");
-                      return;
-                    }
                     startTransition(async () => {
                       try {
                         const data = await api<{ player: Player }>(
@@ -2006,39 +1962,19 @@ export default function AdminPlayerClient(props: {
                             method: "PATCH",
                             securityCode,
                             body: JSON.stringify({
-                              name,
-                              birthdate: draft.birthdate,
-                              team_level: draft.team_level,
-                              primary_position: draft.primary_position,
+                              ...(draft.birthdate_locked
+                                ? {}
+                                : { birthdate: draft.birthdate }),
+                              position: draft.primary_position,
                               secondary_position: draft.secondary_position,
                               dominant_foot: draft.dominant_foot,
                               shirt_size: draft.shirt_size,
                               location: draft.location,
-                              profile_photo_url: draft.profile_photo_url,
+                              photo_url: draft.profile_photo_url,
                               strengths: draft.strengths,
                               focus_areas: draft.focus_areas,
-                              long_term_development_notes:
-                                draft.long_term_development_notes,
-                              first_touch_rating: draft.first_touch_rating,
-                              first_touch_notes: draft.first_touch_notes,
-                              one_v_one_ability_rating:
-                                draft.one_v_one_ability_rating,
-                              one_v_one_ability_notes:
-                                draft.one_v_one_ability_notes,
-                              passing_technique_rating:
-                                draft.passing_technique_rating,
-                              passing_technique_notes:
-                                draft.passing_technique_notes,
-                              shot_technique_rating: draft.shot_technique_rating,
-                              shot_technique_notes: draft.shot_technique_notes,
-                              vision_recognition_rating:
-                                draft.vision_recognition_rating,
-                              vision_recognition_notes:
-                                draft.vision_recognition_notes,
-                              great_soccer_habits_rating:
-                                draft.great_soccer_habits_rating,
-                              great_soccer_habits_notes:
-                                draft.great_soccer_habits_notes,
+                              notes: draft.long_term_development_notes,
+                              in_privates: draft.in_privates,
                             }),
                           },
                         );
@@ -2376,18 +2312,15 @@ export default function AdminPlayerClient(props: {
                 <div className="text-sm font-semibold text-gray-900">Meta</div>
                 <div className="mt-3 space-y-2 text-sm text-gray-600">
                   <div>
-                    <span className="text-gray-500">Parent ID:</span>{" "}
-                    <span className="font-mono text-gray-800">
-                      {draft.parent_id}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-500">Created:</span>{" "}
-                    <span className="text-gray-800">{draft.created_at}</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-500">Updated:</span>{" "}
-                    <span className="text-gray-800">{draft.updated_at}</span>
+                    <span className="text-gray-500">CRM contact:</span>{" "}
+                    <a
+                      href={props.crmContactUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-emerald-700 hover:underline"
+                    >
+                      Open in the CRM
+                    </a>
                   </div>
                 </div>
               </div>

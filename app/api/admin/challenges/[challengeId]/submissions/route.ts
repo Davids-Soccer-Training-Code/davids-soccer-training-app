@@ -30,11 +30,11 @@ export async function GET(
 
   const submissions = (await sql`
     SELECT
-      cs.id, cs.challenge_id, cs.player_id, cs.video_url, cs.is_youtube,
+      cs.id, cs.challenge_id, cs.crm_player_id::text AS player_id, cs.video_url, cs.is_youtube,
       cs.notes, cs.public, cs.status, cs.seen_at, cs.created_at, cs.updated_at,
-      p.name AS player_name
+      coalesce(btrim(p.name), 'Former player') AS player_name
     FROM challenge_submissions cs
-    INNER JOIN players p ON p.id = cs.player_id
+    LEFT JOIN crm_players p ON p.id = cs.crm_player_id
     WHERE cs.challenge_id = ${challengeId}
     ORDER BY cs.created_at DESC
   `) as unknown as SubmissionRow[];

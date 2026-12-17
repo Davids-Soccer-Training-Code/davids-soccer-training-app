@@ -30,20 +30,20 @@ export async function GET(req: NextRequest) {
 
   if (publishedFilter === "true") {
     rows = (await sql`
-      SELECT * FROM videos
+      SELECT id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at FROM videos
       WHERE published = true
       ORDER BY created_at DESC
     `) as unknown as VideoRow[];
   } else if (publishedFilter === "false") {
     rows = (await sql`
-      SELECT * FROM videos
+      SELECT id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at FROM videos
       WHERE published = false
       ORDER BY created_at DESC
     `) as unknown as VideoRow[];
   } else {
     // Return all videos
     rows = (await sql`
-      SELECT * FROM videos
+      SELECT id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at FROM videos
       ORDER BY created_at DESC
     `) as unknown as VideoRow[];
   }
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       ${published},
       'coach'
     )
-    RETURNING *
+    RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
   `) as unknown as VideoRow[];
 
   return Response.json({ video: rows[0] }, { status: 201 });

@@ -3,7 +3,9 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 
 import { authOptions } from "@/lib/auth";
-import { sql } from "@/db";
+import { loadPlayer } from "@/lib/playerIdentity";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { PlayerPicker } from "../PlayerPicker";
 import { TEST_DEFINITIONS } from "@/lib/testDefinitions";
 import { AddTestsForm } from "./ui/AddTestsForm";
 import { requireStaffPage } from "@/lib/requireStaff";
@@ -22,12 +24,9 @@ export default async function AddTestsPage({
 
   const { player } = await searchParams;
 
-  const rows = player
-    ? ((await sql`
-        SELECT id, name FROM players WHERE id = ${player}::uuid
-      `) as unknown as Array<{ id: string; name: string }>)
-    : [];
-  const target = rows[0] ?? null;
+  const crmPlayerId = parseCrmPlayerId(player ?? null);
+  const found = crmPlayerId === null ? null : await loadPlayer(crmPlayerId);
+  const target = found ? { id: found.id, name: found.name } : null;
 
   return (
     <div className="min-h-screen bg-emerald-50">
@@ -49,7 +48,7 @@ export default async function AddTestsPage({
 
         {target ? (
           <AddTestsForm
-            playerId={target.id}
+            playerId={String(target.id)}
             playerName={target.name}
             definitions={TEST_DEFINITIONS.map((d) => ({
               id: d.id,
@@ -59,12 +58,13 @@ export default async function AddTestsPage({
             }))}
           />
         ) : (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-            <p className="font-semibold">That player has no app account.</p>
-            <p className="mt-1">
-              Test data is stored against an account. Create their profile first.
-            </p>
-          </div>
+          player ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+              <p className="font-semibold">Player not found.</p>
+            </div>
+          ) : (
+            <PlayerPicker basePath="/admin/coach/add-tests" />
+          )
         )}
       </main>
     </div>

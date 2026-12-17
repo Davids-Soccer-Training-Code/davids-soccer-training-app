@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { getPlayerSheetData } from "@/lib/playerPrintSheet";
 import { buildPlayerSheetPdf } from "@/lib/playerSheetPdf";
 
@@ -24,8 +26,11 @@ export async function GET(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
-  const data = await getPlayerSheetData(playerId);
+  const data = await getPlayerSheetData(crmPlayerId);
   if (!data) return new Response("Player not found", { status: 404 });
 
   const pdf = await buildPlayerSheetPdf(data);

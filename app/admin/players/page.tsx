@@ -36,27 +36,28 @@ export default function AdminPlayersPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
-  async function loadPlayers(q: string) {
-    setLoading(true);
-    setError(null);
-    try {
-      const { players: list } = await apiFetch<{ players: Player[] }>(
-        `/api/admin/players?q=${encodeURIComponent(q)}`
-      );
-      setPlayers(list ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load players.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    const t = setTimeout(() => void loadPlayers(search.trim()), 250);
-    return () => clearTimeout(t);
+    // A slow response for an older search must not overwrite a newer one.
+    let stale = false;
+    const t = setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const { players: list } = await apiFetch<{ players: Player[] }>(
+          `/api/admin/players?q=${encodeURIComponent(search.trim())}`
+        );
+        if (!stale) setPlayers(list ?? []);
+      } catch (e) {
+        if (!stale) setError(e instanceof Error ? e.message : "Failed to load players.");
+      } finally {
+        if (!stale) setLoading(false);
+      }
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
   }, [search]);
-
-  const filtered = players;
 
   return (
     <div className="min-h-screen bg-emerald-50">
@@ -95,10 +96,17 @@ export default function AdminPlayersPage() {
           />
           {search && (
             <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">
-              {filtered.length} result{filtered.length !== 1 ? "s" : ""}
+              {players.length} result{players.length !== 1 ? "s" : ""}
             </span>
           )}
         </div>
+
+        {search.trim().length < 2 && (
+          <p className="-mt-4 mb-6 text-xs text-gray-500">
+            With no search (or under 2 letters) this lists only kids whose parent has app
+            access. Type 2 or more letters to search every kid.
+          </p>
+        )}
 
         {error && (
           <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -108,7 +116,7 @@ export default function AdminPlayersPage() {
 
         {loading ? (
           <div className="py-16 text-center text-sm text-gray-400">Loading players…</div>
-        ) : filtered.length === 0 ? (
+        ) : players.length === 0 ? (
           <div className="py-16 text-center">
             <Users className="mx-auto mb-3 h-10 w-10 text-gray-300" />
             <p className="text-sm text-gray-500">
@@ -117,7 +125,7 @@ export default function AdminPlayersPage() {
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((player) => (
+            {players.map((player) => (
               <Link
                 key={player.id}
                 href={`/admin/player/${player.id}`}

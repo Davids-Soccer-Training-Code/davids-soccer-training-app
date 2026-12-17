@@ -33,8 +33,8 @@ export type CoachPlayerPackage = {
 
 export type CoachPlayer = {
   crmPlayerId: number;
-  // The app account uuid, or null when this CRM player has no account yet.
-  appId: string | null;
+  // True when the family has app access (the CRM's app_enabled flag).
+  hasApp: boolean;
   // Kit handed over, and a photo taken with any coach. Tracked per player, not
   // per coach — the same shirt and the same photo count on every roster.
   hasShirt: boolean;
@@ -546,9 +546,9 @@ function PlayerCard({ p, focused }: { p: CoachPlayer; focused: boolean }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          {p.appId ? (
+          {p.hasApp ? (
             <Link
-              href={`/admin/player/${p.appId}`}
+              href={`/admin/player/${p.crmPlayerId}`}
               className="text-lg font-bold tracking-tight text-emerald-700 underline-offset-2 hover:underline"
             >
               {p.name}
@@ -601,7 +601,7 @@ function PlayerCard({ p, focused }: { p: CoachPlayer; focused: boolean }) {
               who booked it. Confirm who&apos;s coming.
             </div>
           )}
-          {!p.appId && (
+          {!p.hasApp && (
             <div className="mt-1 text-xs font-medium text-amber-700">
               This player does not have an account yet.
             </div>
@@ -660,9 +660,9 @@ function PlayerCard({ p, focused }: { p: CoachPlayer; focused: boolean }) {
         {/* Same one-page coaching sheet as the player admin page. This page is
             session-authenticated, so it can be a plain link rather than the
             security-code fetch the standalone player page needs. */}
-        {p.appId && (
+        {p.hasApp && (
           <a
-            href={`/api/admin/players/${p.appId}/print`}
+            href={`/api/admin/players/${p.crmPlayerId}/print`}
             target="_blank"
             rel="noopener noreferrer"
             title="One-page A4 coaching sheet"

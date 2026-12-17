@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
 import { assertAdmin, getAdminStaffId } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +13,9 @@ export async function POST(
   const { playerId } = await ctx.params;
   const err = await assertAdmin(req);
   if (err) return err;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   try {
     const staffId = await getAdminStaffId(req);
@@ -24,9 +29,9 @@ export async function POST(
     }
 
     await sql`
-      INSERT INTO coach_video_pins (player_id, video_id, pinned_by_staff_id, priority, note)
-      VALUES (${playerId}, ${videoId}, ${staffId}, ${priority || 1}, ${note || null})
-      ON CONFLICT (player_id, video_id)
+      INSERT INTO coach_video_pins (crm_player_id, video_id, pinned_by_staff_id, priority, note)
+      VALUES (${crmPlayerId}, ${videoId}, ${staffId}, ${priority || 1}, ${note || null})
+      ON CONFLICT (crm_player_id, video_id)
       DO UPDATE SET
         priority = ${priority || 1},
         note = ${note || null}
@@ -46,6 +51,9 @@ export async function DELETE(
   const { playerId } = await ctx.params;
   const err = await assertAdmin(req);
   if (err) return err;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   try {
     const { searchParams } = new URL(req.url);
@@ -57,7 +65,7 @@ export async function DELETE(
 
     await sql`
       DELETE FROM coach_video_pins
-      WHERE player_id = ${playerId} AND video_id = ${videoId}
+      WHERE crm_player_id = ${crmPlayerId} AND video_id = ${videoId}
     `;
 
     return Response.json({ success: true });
@@ -75,6 +83,9 @@ export async function GET(
   const { playerId } = await ctx.params;
   const err = await assertAdmin(req);
   if (err) return err;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   try {
     const pins = await sql`
@@ -83,7 +94,7 @@ export async function GET(
         v.id as video_id, v.title, v.category, v.thumbnail_url
       FROM coach_video_pins cvp
       INNER JOIN videos v ON cvp.video_id = v.id
-      WHERE cvp.player_id = ${playerId}
+      WHERE cvp.crm_player_id = ${crmPlayerId}
       ORDER BY cvp.priority DESC, cvp.created_at DESC
     `;
 

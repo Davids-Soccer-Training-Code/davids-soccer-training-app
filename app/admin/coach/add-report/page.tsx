@@ -3,7 +3,9 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 
 import { authOptions } from "@/lib/auth";
-import { sql } from "@/db";
+import { loadPlayer } from "@/lib/playerIdentity";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { PlayerPicker } from "../PlayerPicker";
 import { AddReportForm, type ReportType } from "./ui/AddReportForm";
 import { requireStaffPage } from "@/lib/requireStaff";
 
@@ -26,12 +28,9 @@ export default async function AddReportPage({
     ? (type as ReportType)
     : "blurb";
 
-  const rows = player
-    ? ((await sql`
-        SELECT id, name FROM players WHERE id = ${player}::uuid
-      `) as unknown as Array<{ id: string; name: string }>)
-    : [];
-  const target = rows[0] ?? null;
+  const crmPlayerId = parseCrmPlayerId(player ?? null);
+  const found = crmPlayerId === null ? null : await loadPlayer(crmPlayerId);
+  const target = found ? { id: found.id, name: found.name } : null;
 
   return (
     <div className="min-h-screen bg-emerald-50">
@@ -53,20 +52,23 @@ export default async function AddReportPage({
 
         {target ? (
           <AddReportForm
-            playerId={target.id}
+            playerId={String(target.id)}
             playerName={target.name}
             initialType={reportType}
             reminderId={reminder ?? null}
             coach={coach ?? null}
           />
         ) : (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-            <p className="font-semibold">That player has no app account.</p>
-            <p className="mt-1">
-              Reports are filed against an account. Create their profile first, then the
-              reminder will link straight here.
-            </p>
-          </div>
+          player ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+              <p className="font-semibold">Player not found.</p>
+            </div>
+          ) : (
+            <PlayerPicker
+              basePath="/admin/coach/add-report"
+              extraQuery={`${type ? `&type=${encodeURIComponent(type)}` : ""}${reminder ? `&reminder=${encodeURIComponent(reminder)}` : ""}${coach ? `&coach=${encodeURIComponent(coach)}` : ""}`}
+            />
+          )
         )}
       </main>
     </div>

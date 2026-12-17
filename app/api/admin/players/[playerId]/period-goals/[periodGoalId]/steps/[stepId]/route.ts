@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 export async function PATCH(
@@ -11,6 +13,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, periodGoalId, stepId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as {
     title?: string;
@@ -49,7 +54,7 @@ export async function PATCH(
     WHERE s.id = ${stepId}
       AND s.period_goal_id = ${periodGoalId}
       AND g.id = s.period_goal_id
-      AND g.player_id = ${playerId}
+      AND g.crm_player_id = ${crmPlayerId}
     RETURNING
       s.id,
       s.period_goal_id,
@@ -82,6 +87,9 @@ export async function DELETE(
   if (err) return err;
 
   const { playerId, periodGoalId, stepId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   await sql`
     DELETE FROM player_goal_steps s
@@ -89,7 +97,7 @@ export async function DELETE(
     WHERE s.id = ${stepId}
       AND s.period_goal_id = ${periodGoalId}
       AND g.id = s.period_goal_id
-      AND g.player_id = ${playerId}
+      AND g.crm_player_id = ${crmPlayerId}
   `;
 
   return new Response(null, { status: 204 });

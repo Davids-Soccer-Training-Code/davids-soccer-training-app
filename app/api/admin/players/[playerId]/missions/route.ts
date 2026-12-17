@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { EARNED_RANKS } from "@/lib/rankSystem";
 import type { Mission } from "@/lib/getPlayerRank";
 
@@ -16,6 +18,9 @@ export async function GET(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     SELECT
@@ -23,7 +28,7 @@ export async function GET(
       video_url, is_youtube, status, completed_at::text AS completed_at,
       created_at::text AS created_at, updated_at::text AS updated_at
     FROM player_missions
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY created_at DESC
   `) as unknown as Mission[];
 
@@ -38,6 +43,9 @@ export async function POST(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as {
     target_rank?: unknown;
@@ -71,9 +79,9 @@ export async function POST(
 
   const rows = (await sql`
     INSERT INTO player_missions
-      (player_id, target_rank, test_category, title, description, video_url, is_youtube)
+      (crm_player_id, target_rank, test_category, title, description, video_url, is_youtube)
     VALUES (
-      ${playerId}, ${targetRank}, ${testCategory}, ${title},
+      ${crmPlayerId}, ${targetRank}, ${testCategory}, ${title},
       ${description}, ${videoUrl}, ${body?.is_youtube === true}
     )
     RETURNING

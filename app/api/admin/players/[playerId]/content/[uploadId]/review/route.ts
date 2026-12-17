@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 export async function PATCH(
@@ -10,6 +12,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, uploadId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as {
     coach_video_response_url?: string | null;
@@ -32,7 +37,7 @@ export async function PATCH(
   // Verify upload exists and belongs to this player
   const checkRows = (await sql`
     SELECT id FROM player_video_uploads
-    WHERE id = ${uploadId} AND player_id = ${playerId}
+    WHERE id = ${uploadId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as Array<{ id: string }>;
 
@@ -48,10 +53,10 @@ export async function PATCH(
       coach_document_response_url = ${documentUrl},
       coach_response_description = ${description},
       status = 'reviewed'
-    WHERE id = ${uploadId} AND player_id = ${playerId}
+    WHERE id = ${uploadId} AND crm_player_id = ${crmPlayerId}
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       video_url,
       description,
       status,

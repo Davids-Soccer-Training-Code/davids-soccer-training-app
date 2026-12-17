@@ -90,27 +90,27 @@ export async function PATCH(
     rows = (await sql`
       UPDATE videos SET title = ${title}, description = ${description}, video_url = ${videoUrl},
         category = ${category}, published = ${published}, updated_at = now()
-      WHERE id = ${videoId} RETURNING *
+      WHERE id = ${videoId} RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
     `) as unknown as VideoRow[];
   } else if (title !== undefined) {
     rows = (await sql`
-      UPDATE videos SET title = ${title}, updated_at = now() WHERE id = ${videoId} RETURNING *
+      UPDATE videos SET title = ${title}, updated_at = now() WHERE id = ${videoId} RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
     `) as unknown as VideoRow[];
   } else if (description !== undefined) {
     rows = (await sql`
-      UPDATE videos SET description = ${description}, updated_at = now() WHERE id = ${videoId} RETURNING *
+      UPDATE videos SET description = ${description}, updated_at = now() WHERE id = ${videoId} RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
     `) as unknown as VideoRow[];
   } else if (videoUrl !== undefined) {
     rows = (await sql`
-      UPDATE videos SET video_url = ${videoUrl}, updated_at = now() WHERE id = ${videoId} RETURNING *
+      UPDATE videos SET video_url = ${videoUrl}, updated_at = now() WHERE id = ${videoId} RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
     `) as unknown as VideoRow[];
   } else if (category !== undefined) {
     rows = (await sql`
-      UPDATE videos SET category = ${category}, updated_at = now() WHERE id = ${videoId} RETURNING *
+      UPDATE videos SET category = ${category}, updated_at = now() WHERE id = ${videoId} RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
     `) as unknown as VideoRow[];
   } else if (published !== undefined) {
     rows = (await sql`
-      UPDATE videos SET published = ${published}, updated_at = now() WHERE id = ${videoId} RETURNING *
+      UPDATE videos SET published = ${published}, updated_at = now() WHERE id = ${videoId} RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
     `) as unknown as VideoRow[];
   } else {
     // Multiple fields combination - fetch existing and update all provided fields
@@ -123,7 +123,7 @@ export async function PATCH(
         published = CASE WHEN ${published !== undefined} THEN ${published ?? false} ELSE published END,
         updated_at = now()
       WHERE id = ${videoId}
-      RETURNING *
+      RETURNING id, title, description, video_url, category, thumbnail_url, duration, channel, published, source, recommended_by_crm_parent_id::text AS recommended_by_parent_id, created_at, updated_at
     `) as unknown as VideoRow[];
   }
 

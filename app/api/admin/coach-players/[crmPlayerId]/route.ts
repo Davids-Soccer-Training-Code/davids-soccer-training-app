@@ -73,18 +73,10 @@ export async function PATCH(
     return new Response("Nothing to update", { status: 400 });
   }
 
-  // The app account, when there is one. Details belong on it rather than in the
-  // app-side details table, so the roster card and the player's own profile
-  // page can't drift apart.
   const players = (await sql`
-    SELECT app.id
-    FROM crm_players pl
-    LEFT JOIN players app ON app.crm_player_id = pl.id
-    WHERE pl.id = ${id}
-    LIMIT 1
-  `) as unknown as Array<{ id: string | null }>;
+    SELECT id FROM crm_players WHERE id = ${id} LIMIT 1
+  `) as unknown as Array<{ id: number }>;
   if (players.length === 0) return new Response("Not found", { status: 404 });
-  const appId = players[0].id;
 
   if (hasShirt !== null || hasPhoto !== null) {
     // COALESCE keeps the field the caller didn't send, so the two checkboxes can
@@ -101,41 +93,24 @@ export async function PATCH(
 
   if (hasDetails) {
     // A field the caller left out keeps its stored value; one sent as null is
-    // cleared. That's what the CASE pairs below say, on both write paths.
-    if (appId) {
-      await sql`
-        UPDATE players
-        SET age = CASE WHEN ${age !== undefined} THEN ${age ?? null}::int ELSE age END,
-            team_level = CASE
-              WHEN ${team !== undefined} THEN ${team ?? null}::text ELSE team_level END,
-            primary_position = CASE
-              WHEN ${position !== undefined} THEN ${position ?? null}::text
-              ELSE primary_position END,
-            long_term_development_notes = CASE
-              WHEN ${notes !== undefined} THEN ${notes ?? null}::text
-              ELSE long_term_development_notes END,
-            updated_at = now()
-        WHERE id = ${appId}
-      `;
-    } else {
-      await sql`
-        INSERT INTO player_details (crm_player_id, age, team, position, notes)
-        VALUES (${id}, ${age ?? null}, ${team ?? null}, ${position ?? null}, ${notes ?? null})
-        ON CONFLICT (crm_player_id) DO UPDATE
-        SET age = CASE
-              WHEN ${age !== undefined} THEN ${age ?? null}::int ELSE player_details.age END,
-            team = CASE
-              WHEN ${team !== undefined} THEN ${team ?? null}::text
-              ELSE player_details.team END,
-            position = CASE
-              WHEN ${position !== undefined} THEN ${position ?? null}::text
-              ELSE player_details.position END,
-            notes = CASE
-              WHEN ${notes !== undefined} THEN ${notes ?? null}::text
-              ELSE player_details.notes END,
-            updated_at = now()
-      `;
-    }
+    // cleared. That's what the CASE pairs below say.
+    await sql`
+      INSERT INTO player_details (crm_player_id, age, team, position, notes)
+      VALUES (${id}, ${age ?? null}, ${team ?? null}, ${position ?? null}, ${notes ?? null})
+      ON CONFLICT (crm_player_id) DO UPDATE
+      SET age = CASE
+            WHEN ${age !== undefined} THEN ${age ?? null}::int ELSE player_details.age END,
+          team = CASE
+            WHEN ${team !== undefined} THEN ${team ?? null}::text
+            ELSE player_details.team END,
+          position = CASE
+            WHEN ${position !== undefined} THEN ${position ?? null}::text
+            ELSE player_details.position END,
+          notes = CASE
+            WHEN ${notes !== undefined} THEN ${notes ?? null}::text
+            ELSE player_details.notes END,
+          updated_at = now()
+    `;
   }
 
   return Response.json({ ok: true });

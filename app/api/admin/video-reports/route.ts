@@ -28,11 +28,11 @@ export async function GET(req: NextRequest) {
         v.title as video_title,
         v.video_url,
         v.category,
-        p.id as player_id,
-        p.name as player_name
+        vr.crm_player_id::text as player_id,
+        coalesce(btrim(p.name), 'Former player') as player_name
       FROM video_reports vr
       INNER JOIN videos v ON vr.video_id = v.id
-      INNER JOIN players p ON vr.player_id = p.id
+      LEFT JOIN crm_players p ON p.id = vr.crm_player_id
       WHERE vr.status = ANY(${statuses})
       ORDER BY vr.created_at DESC
     `;

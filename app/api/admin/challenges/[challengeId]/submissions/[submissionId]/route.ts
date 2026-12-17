@@ -39,7 +39,7 @@ export async function PATCH(
     UPDATE challenge_submissions
     SET status = 'seen', seen_at = now(), updated_at = now()
     WHERE id = ${submissionId} AND challenge_id = ${challengeId}
-    RETURNING id, challenge_id, player_id, video_url, is_youtube, notes, public,
+    RETURNING id, challenge_id, crm_player_id::text AS player_id, video_url, is_youtube, notes, public,
               status, seen_at, created_at, updated_at
   `) as unknown as SubmissionRow[];
 

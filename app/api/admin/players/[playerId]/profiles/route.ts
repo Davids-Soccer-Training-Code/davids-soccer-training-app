@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 import {
   computePlayerProfile,
@@ -31,6 +33,9 @@ export async function GET(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const sp = req.nextUrl.searchParams;
   const limitRaw = sp.get("limit");
@@ -42,14 +47,14 @@ export async function GET(
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       computed_at,
       data,
       created_at,
       updated_at
     FROM player_profiles
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY computed_at DESC, created_at DESC
     LIMIT ${limit}
   `) as unknown as PlayerProfileRow[];
@@ -65,6 +70,9 @@ export async function POST(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as { name?: string } | null;
   const name =
@@ -73,21 +81,21 @@ export async function POST(
   const tests = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       test_name,
       test_date::text AS test_date,
       scores,
       created_at,
       updated_at
     FROM player_tests
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY test_date ASC, created_at ASC
   `) as unknown as PlayerTestRow[];
 
   const prevRows = (await sql`
     SELECT id, data
     FROM player_profiles
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY computed_at DESC, created_at DESC
     LIMIT 1
   `) as unknown as Array<{ id: string; data: PlayerProfileData }>;
@@ -96,8 +104,8 @@ export async function POST(
   const nowIso = new Date().toISOString();
 
   const [sessionCount, missions] = await Promise.all([
-    getPlayerSessionCount(playerId),
-    getPlayerMissionsLite(playerId),
+    getPlayerSessionCount(crmPlayerId),
+    getPlayerMissionsLite(crmPlayerId),
   ]);
 
   const data = computePlayerProfile({
@@ -109,13 +117,13 @@ export async function POST(
   });
 
   const inserted = (await sql`
-    INSERT INTO player_profiles (player_id, name, computed_at, data)
-    VALUES (${playerId}, ${name}, ${nowIso}::timestamptz, ${JSON.stringify(
+    INSERT INTO player_profiles (crm_player_id, name, computed_at, data)
+    VALUES (${crmPlayerId}, ${name}, ${nowIso}::timestamptz, ${JSON.stringify(
     data
   )}::jsonb)
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       computed_at,
       data,
@@ -123,7 +131,7 @@ export async function POST(
       updated_at
   `) as unknown as PlayerProfileRow[];
 
-  const contact = await getPlayerContact(playerId);
+  const contact = await getPlayerContact(crmPlayerId);
   if (contact?.phone) {
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL ||

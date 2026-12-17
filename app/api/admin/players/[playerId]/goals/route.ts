@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 type PlayerGoalRow = {
@@ -31,11 +33,14 @@ export async function GET(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,
@@ -44,7 +49,7 @@ export async function GET(
       created_at,
       updated_at
     FROM player_goals
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY completed ASC, due_date ASC NULLS LAST, created_at DESC
     LIMIT 500
   `) as unknown as PlayerGoalRow[];
@@ -60,6 +65,9 @@ export async function POST(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as {
     name?: string;
@@ -75,9 +83,9 @@ export async function POST(
   }
 
   const rows = (await sql`
-    INSERT INTO player_goals (player_id, name, due_date, completed, completed_at, set_by)
+    INSERT INTO player_goals (crm_player_id, name, due_date, completed, completed_at, set_by)
     VALUES (
-      ${playerId},
+      ${crmPlayerId},
       ${name},
       ${dueDate}::date,
       false,
@@ -86,7 +94,7 @@ export async function POST(
     )
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,

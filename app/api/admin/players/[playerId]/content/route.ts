@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 type UploadRow = {
@@ -24,11 +26,14 @@ export async function GET(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const uploads = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       video_url,
       description,
       status,
@@ -39,7 +44,7 @@ export async function GET(
       created_at,
       updated_at
     FROM player_video_uploads
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY created_at DESC
     LIMIT 200
   `) as unknown as UploadRow[];

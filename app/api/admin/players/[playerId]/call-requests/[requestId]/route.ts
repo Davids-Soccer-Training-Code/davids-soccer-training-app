@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, requestId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = await req.json().catch(() => null);
   if (!body) return new Response("Invalid JSON", { status: 400 });
@@ -37,8 +42,8 @@ export async function PATCH(
   const rows = (await sql`
     UPDATE player_call_requests
     SET status = 'seen', seen_at = now(), updated_at = now()
-    WHERE id = ${requestId} AND player_id = ${playerId}
-    RETURNING id, player_id, parent_id, duration_minutes, availability, notes,
+    WHERE id = ${requestId} AND crm_player_id = ${crmPlayerId}
+    RETURNING id, crm_player_id::text AS player_id, crm_parent_id::text AS parent_id, duration_minutes, availability, notes,
               status, seen_at, created_at, updated_at
   `) as unknown as CallRequestRow[];
 

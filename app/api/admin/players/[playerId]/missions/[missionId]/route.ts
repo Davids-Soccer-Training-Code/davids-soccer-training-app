@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { EARNED_RANKS } from "@/lib/rankSystem";
 import type { Mission } from "@/lib/getPlayerRank";
 
@@ -16,6 +18,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, missionId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as Partial<{
     target_rank: string;
@@ -79,7 +84,7 @@ export async function PATCH(
                         WHEN ${wantsStatus} AND ${body.status === "assigned"} THEN NULL
                         ELSE completed_at
                       END
-    WHERE id = ${missionId} AND player_id = ${playerId}
+    WHERE id = ${missionId} AND crm_player_id = ${crmPlayerId}
     RETURNING
       id, player_id, target_rank, test_category, title, description,
       video_url, is_youtube, status, completed_at::text AS completed_at,
@@ -100,10 +105,13 @@ export async function DELETE(
   if (err) return err;
 
   const { playerId, missionId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     DELETE FROM player_missions
-    WHERE id = ${missionId} AND player_id = ${playerId}
+    WHERE id = ${missionId} AND crm_player_id = ${crmPlayerId}
     RETURNING id
   `) as unknown as Array<{ id: string }>;
 

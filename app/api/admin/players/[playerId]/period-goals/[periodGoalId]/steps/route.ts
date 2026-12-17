@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 export async function POST(
@@ -11,11 +13,14 @@ export async function POST(
   if (err) return err;
 
   const { playerId, periodGoalId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   // Verify the period goal belongs to this player
   const goalCheck = (await sql`
     SELECT id FROM player_period_goals
-    WHERE id = ${periodGoalId} AND player_id = ${playerId}
+    WHERE id = ${periodGoalId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as Array<{ id: string }>;
   if (goalCheck.length === 0) return new Response("Not found", { status: 404 });

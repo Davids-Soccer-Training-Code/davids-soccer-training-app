@@ -4,6 +4,9 @@ import Link from "next/link";
 
 import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
+import { loadPlayer } from "@/lib/playerIdentity";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { PlayerPicker } from "../PlayerPicker";
 import { AddGoalForm } from "./ui/AddGoalForm";
 import { requireStaffPage } from "@/lib/requireStaff";
 
@@ -23,20 +26,16 @@ export default async function AddGoalPage({
 
   const { player, reminder, coach } = await searchParams;
 
-  const rows = player
-    ? ((await sql`SELECT id, name FROM players WHERE id = ${player}::uuid`) as unknown as Array<{
-        id: string;
-        name: string;
-      }>)
-    : [];
-  const target = rows[0] ?? null;
+  const crmPlayerId = parseCrmPlayerId(player ?? null);
+  const found = crmPlayerId === null ? null : await loadPlayer(crmPlayerId);
+  const target = found ? { id: found.id, name: found.name } : null;
 
   // Shown so a coach doesn't accidentally start a second overlapping period.
   const active = target
     ? ((await sql`
         SELECT id, title, end_date::text AS end_date
         FROM player_period_goals
-        WHERE player_id = ${target.id}::uuid
+        WHERE crm_player_id = ${target.id}
           AND end_date >= (now() AT TIME ZONE 'America/Phoenix')::date
         ORDER BY end_date DESC
       `) as unknown as ActiveGoal[])
@@ -75,20 +74,23 @@ export default async function AddGoalPage({
               </div>
             )}
             <AddGoalForm
-              playerId={target.id}
+              playerId={String(target.id)}
               playerName={target.name}
               reminderId={reminder ?? null}
               coach={coach ?? null}
             />
           </>
         ) : (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-            <p className="font-semibold">That player has no app account.</p>
-            <p className="mt-1">
-              Goals are stored against an account, and the player sees them in their app.
-              Create their profile first.
-            </p>
-          </div>
+          player ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+              <p className="font-semibold">Player not found.</p>
+            </div>
+          ) : (
+            <PlayerPicker
+              basePath="/admin/coach/add-goal"
+              extraQuery={`${reminder ? `&reminder=${encodeURIComponent(reminder)}` : ""}${coach ? `&coach=${encodeURIComponent(coach)}` : ""}`}
+            />
+          )
         )}
       </main>
     </div>

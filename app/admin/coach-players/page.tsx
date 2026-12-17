@@ -15,7 +15,7 @@ type Row = {
   coach: string;
   crm_player_id: number;
   name: string;
-  app_id: string | null;
+  has_app: boolean;
   parent_name: string | null;
   crm_parent_id: number | null;
   parent_phone: string | null;
@@ -189,14 +189,11 @@ export default async function CoachPlayersPage({
       a.coach,
       pl.id           AS crm_player_id,
       pl.name,
-      app.id          AS app_id,
+      COALESCE(p.app_enabled, false) AS has_app,
       p.name          AS parent_name,
       p.id            AS crm_parent_id,
-      -- The CRM is where a parent's number actually gets kept up to date, so it
-      -- wins; the app account is the fallback for families added through
-      -- signup rather than through the CRM.
-      COALESCE(NULLIF(btrim(p.phone), ''), NULLIF(btrim(pa.phone), '')) AS parent_phone,
-      COALESCE(NULLIF(btrim(p.email), ''), NULLIF(btrim(pa.email), '')) AS parent_email,
+      NULLIF(btrim(p.phone), '') AS parent_phone,
+      NULLIF(btrim(p.email), '') AS parent_email,
       NULLIF(btrim(p.secondary_parent_name), '') AS second_parent_name,
       count(*) FILTER (WHERE a.is_past)::int AS with_coach,
       to_char((max(a.session_date) FILTER (WHERE a.is_past))::timestamptz
@@ -218,26 +215,17 @@ export default async function CoachPlayersPage({
       (SELECT count(*)::int FROM crm_players sib WHERE sib.parent_id = pl.parent_id) AS siblings,
       COALESCE(pc.has_shirt, false) AS has_shirt,
       COALESCE(pc.has_photo, false) AS has_photo,
-      -- The player's own details, resolved best-source-first. The app account
-      -- wins because that's what the profile page and printed sheet show; the
-      -- app-side details table catches players who had no account when a coach
-      -- typed them in; the CRM is the original intake answer.
-      COALESCE(app.age, pd.age, pl.age) AS age,
-      app.birthdate::text AS birthdate,
+      -- The player's own details: what a coach typed (player_details) wins,
+      -- the CRM intake answer fills the gaps.
+      COALESCE(pd.age, pl.age) AS age,
+      COALESCE(pl.birthday, pd.birthdate)::text AS birthdate,
       COALESCE(
-        NULLIF(btrim(app.team_level), ''),
         NULLIF(btrim(pd.team), ''),
         NULLIF(btrim(pl.team), '')
       ) AS team,
-      COALESCE(
-        NULLIF(btrim(app.primary_position), ''),
-        NULLIF(btrim(pd.position), '')
-      ) AS position,
-      NULLIF(btrim(app.secondary_position), '') AS secondary_position,
-      COALESCE(
-        NULLIF(btrim(app.long_term_development_notes), ''),
-        NULLIF(btrim(pd.notes), '')
-      ) AS coach_notes,
+      NULLIF(btrim(pd.position), '') AS position,
+      NULLIF(btrim(pd.secondary_position), '') AS secondary_position,
+      NULLIF(btrim(pd.notes), '') AS coach_notes,
       NULLIF(btrim(pl.notes), '') AS crm_notes,
       -- An upcoming session with no player attached in the CRM, matched to
       -- this player only because they're in the family on the booking.
@@ -245,19 +233,16 @@ export default async function CoachPlayersPage({
     FROM att a
     JOIN crm_players pl ON pl.id = a.crm_player_id
     LEFT JOIN crm_parents p ON p.id = pl.parent_id
-    LEFT JOIN parents pa ON pa.crm_parent_id = p.id
-    LEFT JOIN players app ON app.crm_player_id = pl.id
     LEFT JOIN pkg pk ON pk.parent_id = pl.parent_id
     LEFT JOIN used u ON u.package_id = pk.id
     LEFT JOIN player_checklist pc ON pc.crm_player_id = pl.id
     LEFT JOIN player_details pd ON pd.crm_player_id = pl.id
-    GROUP BY a.coach, pl.id, pl.name, pl.parent_id, app.id, p.name, p.id, pa.id,
-             p.phone, p.email, p.secondary_parent_name, pa.phone, pa.email,
+    GROUP BY a.coach, pl.id, pl.name, pl.parent_id, p.name, p.id, p.app_enabled,
+             p.phone, p.email, p.secondary_parent_name,
              pk.package_type, pk.total_sessions, u.done, u.booked,
              pc.has_shirt, pc.has_photo,
-             pl.age, pl.team, pl.notes, pd.age, pd.team, pd.position, pd.notes,
-             app.age, app.birthdate, app.team_level, app.primary_position,
-             app.secondary_position, app.long_term_development_notes
+             pl.age, pl.birthday, pl.team, pl.notes,
+             pd.age, pd.birthdate, pd.team, pd.position, pd.secondary_position, pd.notes
     -- A player booked for next week but never yet trained belongs on the
     -- roster: that session is exactly what the coach needs to prepare for.
     -- They sort first (nulls first here, then pinned to the top in the client)
@@ -288,7 +273,7 @@ export default async function CoachPlayersPage({
         .filter((s) => s !== slug)
         .map((s) => COACH_LABELS[s]),
       crmPlayerId: r.crm_player_id,
-      appId: r.app_id,
+      hasApp: r.has_app,
       hasShirt: r.has_shirt,
       hasPhoto: r.has_photo,
       name: r.name,

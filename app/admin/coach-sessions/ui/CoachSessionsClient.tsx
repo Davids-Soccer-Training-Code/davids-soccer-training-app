@@ -5,10 +5,9 @@ import Link from "next/link";
 import { fmtTime12, type CoachSlug } from "@/lib/bookingSchedule";
 import { CoachSwitcher } from "@/app/admin/ui/CoachSwitcher";
 
-// `crmId` is the CRM player the roster is keyed on; `appId` is the app account
-// uuid, or null when the person has no app profile. The name links on `crmId`,
-// so every player on the calendar is clickable — including one with no account.
-export type PlayerRef = { appId: string | null; crmId: number; name: string };
+// `crmId` is the CRM player the roster is keyed on. The name links on `crmId`,
+// so every player on the calendar is clickable.
+export type PlayerRef = { crmId: number; name: string };
 
 export type CoachSession = {
   date: string; // YYYY-MM-DD (Arizona)
@@ -96,8 +95,8 @@ function SessionCard({ s, coach }: { s: CoachSession; coach: CoachSlug }) {
           s.crmParentUrl ? (
             <Link
               href={s.crmParentUrl}
-                    target="_blank"
-                    rel="noreferrer"
+              target="_blank"
+              rel="noreferrer"
               className="font-semibold text-emerald-700 underline-offset-2 hover:underline"
             >
               {s.parentName}

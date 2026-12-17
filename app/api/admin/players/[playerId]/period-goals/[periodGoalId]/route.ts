@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 function parseDate(raw: unknown): string | { error: string } {
@@ -18,6 +20,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, periodGoalId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as {
     title?: string;
@@ -44,10 +49,10 @@ export async function PATCH(
       description = ${description},
       start_date  = ${startDate}::date,
       end_date    = ${endDate}::date
-    WHERE id = ${periodGoalId} AND player_id = ${playerId}
+    WHERE id = ${periodGoalId} AND crm_player_id = ${crmPlayerId}
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       title,
       description,
       start_date::text AS start_date,
@@ -77,10 +82,13 @@ export async function DELETE(
   if (err) return err;
 
   const { playerId, periodGoalId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   await sql`
     DELETE FROM player_period_goals
-    WHERE id = ${periodGoalId} AND player_id = ${playerId}
+    WHERE id = ${periodGoalId} AND crm_player_id = ${crmPlayerId}
   `;
 
   return new Response(null, { status: 204 });

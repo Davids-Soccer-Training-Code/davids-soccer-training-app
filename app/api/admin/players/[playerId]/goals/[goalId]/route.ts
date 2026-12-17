@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 type PlayerGoalRow = {
@@ -31,11 +33,14 @@ export async function GET(
   if (err) return err;
 
   const { playerId, goalId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,
@@ -44,7 +49,7 @@ export async function GET(
       created_at,
       updated_at
     FROM player_goals
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as PlayerGoalRow[];
 
@@ -62,6 +67,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, goalId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as Partial<{
     name: string;
@@ -104,10 +112,10 @@ export async function PATCH(
         WHEN ${wantsCompleted} AND NOT ${completed} THEN NULL
         ELSE completed_at
       END
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,
@@ -131,10 +139,13 @@ export async function DELETE(
   if (err) return err;
 
   const { playerId, goalId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     DELETE FROM player_goals
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     RETURNING id
   `) as unknown as Array<{ id: string }>;
 

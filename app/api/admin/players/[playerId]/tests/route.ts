@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 import { getTestDefinitionByName } from "@/lib/testDefinitions";
 
@@ -22,18 +24,21 @@ export async function GET(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       test_name,
       test_date::text AS test_date,
       scores,
       created_at,
       updated_at
     FROM player_tests
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY test_date DESC, created_at DESC
   `) as unknown as PlayerTestRow[];
 
@@ -48,6 +53,9 @@ export async function POST(
   if (err) return err;
 
   const { playerId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as {
     test_name?: string;
@@ -82,13 +90,13 @@ export async function POST(
   }
 
   const rows = (await sql`
-    INSERT INTO player_tests (player_id, test_name, test_date, scores)
-    VALUES (${playerId}, ${testName}, ${testDate}::date, ${JSON.stringify(
+    INSERT INTO player_tests (crm_player_id, test_name, test_date, scores)
+    VALUES (${crmPlayerId}, ${testName}, ${testDate}::date, ${JSON.stringify(
     cleaned
   )}::jsonb)
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       test_name,
       test_date::text AS test_date,
       scores,

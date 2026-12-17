@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 import type { PlayerProfileData } from "@/lib/computePlayerProfile";
 
@@ -22,18 +24,21 @@ export async function GET(
   if (err) return err;
 
   const { playerId, profileId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       computed_at,
       data,
       created_at,
       updated_at
     FROM player_profiles
-    WHERE id = ${profileId} AND player_id = ${playerId}
+    WHERE id = ${profileId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as PlayerProfileRow[];
 
@@ -51,6 +56,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, profileId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as Partial<{
     name: string;
@@ -65,10 +73,10 @@ export async function PATCH(
   const rows = (await sql`
     UPDATE player_profiles
     SET name = ${name}
-    WHERE id = ${profileId} AND player_id = ${playerId}
+    WHERE id = ${profileId} AND crm_player_id = ${crmPlayerId}
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       computed_at,
       data,
@@ -90,10 +98,13 @@ export async function DELETE(
   if (err) return err;
 
   const { playerId, profileId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     DELETE FROM player_profiles
-    WHERE id = ${profileId} AND player_id = ${playerId}
+    WHERE id = ${profileId} AND crm_player_id = ${crmPlayerId}
     RETURNING id
   `) as unknown as Array<{ id: string }>;
 

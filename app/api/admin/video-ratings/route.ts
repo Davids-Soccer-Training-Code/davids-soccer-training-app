@@ -5,7 +5,7 @@ import { assertAdmin } from "@/lib/adminAuth";
 export const dynamic = "force-dynamic";
 
 type RatingRow = {
-  avg_rating: string;
+  avg_stars: string;
   rating_count: string;
   one_star: string;
   two_star: string;
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
         v.title as video_title,
         v.video_url,
         v.category,
-        ROUND(AVG(ve.rating_stars)::numeric, 2) as avg_rating,
+        ROUND(AVG(ve.rating_stars)::numeric, 2) as avg_stars,
         COUNT(ve.rating_stars) as rating_count,
         COUNT(CASE WHEN ve.rating_stars = 1 THEN 1 END) as one_star,
         COUNT(CASE WHEN ve.rating_stars = 2 THEN 1 END) as two_star,
@@ -36,13 +36,13 @@ export async function GET(req: NextRequest) {
       INNER JOIN video_engagement ve ON v.id = ve.video_id
       WHERE ve.rating_stars IS NOT NULL
       GROUP BY v.id, v.title, v.video_url, v.category
-      ORDER BY avg_rating DESC, rating_count DESC
+      ORDER BY avg_stars DESC, rating_count DESC
     `) as unknown as RatingRow[];
 
     // Convert numeric fields from strings to numbers
     const ratings = ratingsRaw.map((r) => ({
       ...r,
-      avg_rating: parseFloat(r.avg_rating),
+      avg_stars: parseFloat(r.avg_stars),
       rating_count: parseInt(r.rating_count),
       one_star: parseInt(r.one_star),
       two_star: parseInt(r.two_star),

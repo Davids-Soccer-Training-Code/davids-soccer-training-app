@@ -12,6 +12,8 @@ import {
 } from "@/lib/groupSignupEmails";
 import PrintSectionButton from "@/app/admin/ui/PrintSectionButton";
 import { requireStaffPage } from "@/lib/requireStaff";
+import { listAppPlayers, loadPlayer } from "@/lib/playerIdentity";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 
 export const dynamic = "force-dynamic";
 
@@ -181,12 +183,6 @@ function parseNullableMoney(value: FormDataEntryValue | null) {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return null;
   return parsed;
-}
-
-function isUuidLike(value: string) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value
-  );
 }
 
 function sanitizeBlobFilename(name: string) {
@@ -427,23 +423,20 @@ async function addSignupFromAppPlayerAction(formData: FormData) {
   const appPlayerId = cleanRequiredText(formData.get("app_player_id"));
   if (!groupSessionId || !appPlayerId) return;
 
-  const playerRows = (await sql`
-    SELECT
-      p.id,
-      p.name,
-      p.birthdate::text AS birthdate,
-      p.dominant_foot,
-      p.team_level,
-      parent.name AS parent_name,
-      parent.email AS parent_email,
-      parent.phone AS parent_phone
-    FROM players p
-    LEFT JOIN parents parent ON parent.id = p.parent_id
-    WHERE p.id = ${appPlayerId}
-    LIMIT 1
-  `) as unknown as AppPlayerRow[];
-  const player = playerRows[0];
-  if (!player) return;
+  const crmPlayerId = parseCrmPlayerId(appPlayerId);
+  if (crmPlayerId === null) return;
+  const found = await loadPlayer(crmPlayerId);
+  if (!found) return;
+  const player: AppPlayerRow = {
+    id: String(found.id),
+    name: found.name,
+    birthdate: found.birthdate,
+    dominant_foot: found.dominantFoot,
+    team_level: found.team,
+    parent_name: found.parent.name,
+    parent_email: found.parent.email,
+    parent_phone: found.parent.phone,
+  };
 
   const sessionRows = (await sql`
     SELECT price::float8 AS price
@@ -497,7 +490,8 @@ async function addSignupFromAppPlayerAction(formData: FormData) {
       notes,
       has_paid,
       signup_price,
-      amount_paid
+      amount_paid,
+      crm_player_id
     )
     VALUES (
       ${groupSessionId},
@@ -512,7 +506,8 @@ async function addSignupFromAppPlayerAction(formData: FormData) {
       ${cleanNullableText(formData.get("notes"))},
       ${hasPaid},
       ${signupPrice},
-      ${amountPaid}
+      ${amountPaid},
+      ${crmPlayerId}
     )
   `;
 
@@ -700,26 +695,6 @@ async function saveSessionScorecardsAction(formData: FormData) {
     return;
   }
 
-  const linkedPlayerBySignup = new Map<number, string>();
-  const candidatePlayerIds = new Set<string>();
-  for (const { id: signupId } of sessionSignupRows) {
-    const linkedPlayerId = cleanNullableText(formData.get(`linked_player_id__${signupId}`));
-    if (!linkedPlayerId || !isUuidLike(linkedPlayerId)) continue;
-    linkedPlayerBySignup.set(signupId, linkedPlayerId);
-    candidatePlayerIds.add(linkedPlayerId);
-  }
-
-  let validPlayerIds = new Set<string>();
-  if (candidatePlayerIds.size > 0) {
-    const ids = [...candidatePlayerIds];
-    const existingPlayers = (await sql`
-      SELECT id
-      FROM players
-      WHERE id = ANY(${ids}::uuid[])
-    `) as unknown as Array<{ id: string }>;
-    validPlayerIds = new Set(existingPlayers.map((row) => row.id));
-  }
-
   for (const { id: signupId } of sessionSignupRows) {
     const scoreValues = Object.fromEntries(
       SCORE_CARD_FIELDS.map((field) => [
@@ -737,14 +712,10 @@ async function saveSessionScorecardsAction(formData: FormData) {
         DELETE FROM group_session_scorecards
         WHERE signup_id = ${signupId}
       `;
-      await sql`
-        DELETE FROM player_group_scores
-        WHERE signup_id = ${signupId}
-      `;
       continue;
     }
 
-    const scorecardRows = (await sql`
+    await sql`
       INSERT INTO group_session_scorecards (
         group_session_id,
         signup_id,
@@ -784,80 +755,6 @@ async function saveSessionScorecardsAction(formData: FormData) {
       ON CONFLICT (signup_id)
       DO UPDATE SET
         group_session_id = EXCLUDED.group_session_id,
-        juggling = EXCLUDED.juggling,
-        test_1 = EXCLUDED.test_1,
-        test_2 = EXCLUDED.test_2,
-        test_3 = EXCLUDED.test_3,
-        test_4 = EXCLUDED.test_4,
-        one_on_one_1 = EXCLUDED.one_on_one_1,
-        one_on_one_2 = EXCLUDED.one_on_one_2,
-        one_on_one_3 = EXCLUDED.one_on_one_3,
-        skill_move_1 = EXCLUDED.skill_move_1,
-        skill_move_2 = EXCLUDED.skill_move_2,
-        skill_move_3 = EXCLUDED.skill_move_3,
-        tech = EXCLUDED.tech,
-        tactic = EXCLUDED.tactic,
-        grit = EXCLUDED.grit,
-        updated_at = CURRENT_TIMESTAMP
-      RETURNING id::int AS id
-    `) as unknown as Array<{ id: number }>;
-    const scorecardId = scorecardRows[0]?.id ?? null;
-
-    const linkedPlayerId = linkedPlayerBySignup.get(signupId) ?? null;
-    if (!linkedPlayerId || !validPlayerIds.has(linkedPlayerId)) {
-      await sql`
-        DELETE FROM player_group_scores
-        WHERE signup_id = ${signupId}
-      `;
-      continue;
-    }
-
-    await sql`
-      INSERT INTO player_group_scores (
-        player_id,
-        group_session_id,
-        signup_id,
-        group_session_scorecard_id,
-        juggling,
-        test_1,
-        test_2,
-        test_3,
-        test_4,
-        one_on_one_1,
-        one_on_one_2,
-        one_on_one_3,
-        skill_move_1,
-        skill_move_2,
-        skill_move_3,
-        tech,
-        tactic,
-        grit
-      )
-      VALUES (
-        ${linkedPlayerId}::uuid,
-        ${groupSessionId},
-        ${signupId},
-        ${scorecardId},
-        ${scoreValues.juggling},
-        ${scoreValues.test_1},
-        ${scoreValues.test_2},
-        ${scoreValues.test_3},
-        ${scoreValues.test_4},
-        ${scoreValues.one_on_one_1},
-        ${scoreValues.one_on_one_2},
-        ${scoreValues.one_on_one_3},
-        ${scoreValues.skill_move_1},
-        ${scoreValues.skill_move_2},
-        ${scoreValues.skill_move_3},
-        ${scoreValues.tech},
-        ${scoreValues.tactic},
-        ${scoreValues.grit}
-      )
-      ON CONFLICT (signup_id)
-      DO UPDATE SET
-        player_id = EXCLUDED.player_id,
-        group_session_id = EXCLUDED.group_session_id,
-        group_session_scorecard_id = EXCLUDED.group_session_scorecard_id,
         juggling = EXCLUDED.juggling,
         test_1 = EXCLUDED.test_1,
         test_2 = EXCLUDED.test_2,
@@ -917,19 +814,21 @@ export default async function GroupTrainingPage() {
         ps.has_paid,
         ps.created_at::text AS created_at,
         ps.updated_at::text AS updated_at,
-        parent_match.id AS linked_parent_id,
+        parent_match.id::text AS linked_parent_id,
         parent_match.name AS linked_parent_name,
-        player_match.id AS linked_player_id,
+        player_match.id::text AS linked_player_id,
         player_match.name AS linked_player_name,
         profile_match.id AS latest_profile_id,
         profile_match.name AS latest_profile_name,
         profile_match.computed_at::text AS latest_profile_computed_at
       FROM player_signups ps
+      LEFT JOIN crm_players player_match ON player_match.id = ps.crm_player_id
       LEFT JOIN LATERAL (
         SELECT p.id, p.name, p.created_at
-        FROM parents p
+        FROM crm_parents p
         WHERE
-          (
+          p.id = player_match.parent_id
+          OR (
             NULLIF(lower(trim(ps.contact_email)), '') IS NOT NULL
             AND lower(trim(coalesce(p.email, ''))) = lower(trim(ps.contact_email))
           )
@@ -937,17 +836,11 @@ export default async function GroupTrainingPage() {
             NULLIF(regexp_replace(coalesce(ps.contact_phone, ''), '\\D', '', 'g'), '') IS NOT NULL
             AND regexp_replace(coalesce(p.phone, ''), '\\D', '', 'g') = regexp_replace(coalesce(ps.contact_phone, ''), '\\D', '', 'g')
           )
-          OR (
-            NULLIF(regexp_replace(coalesce(ps.emergency_contact, ''), '\\D', '', 'g'), '') IS NOT NULL
-            AND regexp_replace(coalesce(p.phone, ''), '\\D', '', 'g') = regexp_replace(coalesce(ps.emergency_contact, ''), '\\D', '', 'g')
-          )
         ORDER BY
           CASE
+            WHEN p.id = player_match.parent_id THEN 0
             WHEN NULLIF(lower(trim(ps.contact_email)), '') IS NOT NULL
               AND lower(trim(coalesce(p.email, ''))) = lower(trim(ps.contact_email))
-              THEN 0
-            WHEN NULLIF(regexp_replace(coalesce(ps.contact_phone, ''), '\\D', '', 'g'), '') IS NOT NULL
-              AND regexp_replace(coalesce(p.phone, ''), '\\D', '', 'g') = regexp_replace(coalesce(ps.contact_phone, ''), '\\D', '', 'g')
               THEN 1
             ELSE 2
           END,
@@ -955,51 +848,15 @@ export default async function GroupTrainingPage() {
         LIMIT 1
       ) parent_match ON true
       LEFT JOIN LATERAL (
-        SELECT pl.id, pl.name, pl.created_at
-        FROM players pl
-        WHERE pl.parent_id = parent_match.id
-          AND (
-            lower(trim(pl.name)) = lower(trim(concat(ps.first_name, ' ', ps.last_name)))
-            OR (
-              split_part(lower(trim(pl.name)), ' ', 1) = lower(trim(ps.first_name))
-              AND (
-                lower(trim(coalesce(ps.last_name, ''))) = ''
-                OR lower(trim(coalesce(ps.last_name, ''))) = 'player'
-              )
-            )
-          )
-        ORDER BY
-          CASE
-            WHEN lower(trim(pl.name)) = lower(trim(concat(ps.first_name, ' ', ps.last_name)))
-              THEN 0
-            ELSE 1
-          END,
-          pl.created_at ASC
-        LIMIT 1
-      ) player_match ON true
-      LEFT JOIN LATERAL (
         SELECT pp.id, pp.name, pp.computed_at
         FROM player_profiles pp
-        WHERE pp.player_id = player_match.id
+        WHERE pp.crm_player_id = player_match.id
         ORDER BY pp.computed_at DESC, pp.created_at DESC
         LIMIT 1
       ) profile_match ON true
       ORDER BY ps.group_session_id DESC, ps.has_paid DESC, ps.created_at DESC
     `,
-    sql`
-      SELECT
-        p.id,
-        p.name,
-        p.birthdate::text AS birthdate,
-        p.dominant_foot,
-        p.team_level,
-        parent.name AS parent_name,
-        parent.email AS parent_email,
-        parent.phone AS parent_phone
-      FROM players p
-      LEFT JOIN parents parent ON parent.id = p.parent_id
-      ORDER BY p.name ASC, p.created_at DESC
-    `,
+    listAppPlayers(),
     sql`
       SELECT
         id::int AS id,
@@ -1027,7 +884,16 @@ export default async function GroupTrainingPage() {
 
   const sessions = sessionRows as unknown as GroupSessionRow[];
   const signups = signupRows as unknown as GroupSignupRow[];
-  const appPlayers = appPlayerRows as unknown as AppPlayerRow[];
+  const appPlayers: AppPlayerRow[] = appPlayerRows.map((p) => ({
+    id: String(p.id),
+    name: p.name,
+    birthdate: p.birthdate,
+    dominant_foot: p.dominantFoot,
+    team_level: p.team,
+    parent_name: p.parent.name,
+    parent_email: p.parent.email,
+    parent_phone: p.parent.phone,
+  }));
   const scorecards = scorecardRows as unknown as GroupSessionScorecardRow[];
 
   const signupsBySession = new Map<number, GroupSignupRow[]>();
@@ -2108,11 +1974,6 @@ export default async function GroupTrainingPage() {
                                 return (
                                   <tr key={`score-${signup.id}`} className="align-top">
                                     <td className="sticky left-0 z-10 bg-white px-3 py-2 font-medium text-gray-900">
-                                      <input
-                                        type="hidden"
-                                        name={`linked_player_id__${signup.id}`}
-                                        value={signup.linked_player_id ?? ""}
-                                      />
                                       {formatPlayerName(signup.first_name, signup.last_name)}
                                       {scorecard?.updated_at && (
                                         <div className="mt-1 text-[11px] font-normal text-gray-500">

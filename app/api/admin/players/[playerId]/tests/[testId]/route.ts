@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 import { getTestDefinitionByName } from "@/lib/testDefinitions";
 
@@ -42,18 +44,21 @@ export async function GET(
   if (err) return err;
 
   const { playerId, testId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       test_name,
       test_date::text AS test_date,
       scores,
       created_at,
       updated_at
     FROM player_tests
-    WHERE id = ${testId} AND player_id = ${playerId}
+    WHERE id = ${testId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as PlayerTestRow[];
 
@@ -71,6 +76,9 @@ export async function PATCH(
   if (err) return err;
 
   const { playerId, testId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as Partial<{
     test_name: string;
@@ -97,7 +105,7 @@ export async function PATCH(
     const existing = (await sql`
       SELECT test_name
       FROM player_tests
-      WHERE id = ${testId} AND player_id = ${playerId}
+      WHERE id = ${testId} AND crm_player_id = ${crmPlayerId}
       LIMIT 1
     `) as unknown as Array<{ test_name: string }>;
     if (!existing[0]) return new Response("Not found", { status: 404 });
@@ -123,10 +131,10 @@ export async function PATCH(
       test_name = CASE WHEN ${wantsName} THEN ${effectiveTestName} ELSE test_name END,
       test_date = CASE WHEN ${wantsDate} THEN ${testDate}::date ELSE test_date END,
       scores = CASE WHEN ${wantsScores} THEN ${cleanedScoresJson}::jsonb ELSE scores END
-    WHERE id = ${testId} AND player_id = ${playerId}
+    WHERE id = ${testId} AND crm_player_id = ${crmPlayerId}
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       test_name,
       test_date::text AS test_date,
       scores,
@@ -148,10 +156,13 @@ export async function DELETE(
   if (err) return err;
 
   const { playerId, testId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const rows = (await sql`
     DELETE FROM player_tests
-    WHERE id = ${testId} AND player_id = ${playerId}
+    WHERE id = ${testId} AND crm_player_id = ${crmPlayerId}
     RETURNING id
   `) as unknown as Array<{ id: string }>;
 

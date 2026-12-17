@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { assertAdmin } from "@/lib/adminAuth";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
+import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 
 export async function PATCH(
@@ -9,6 +11,9 @@ export async function PATCH(
   const err = await assertAdmin(req);
   if (err) return err;
   const { playerId, reportId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
   const body = (await req.json().catch(() => null)) as {
     title?: string;
@@ -31,7 +36,7 @@ export async function PATCH(
       title       = ${title},
       report_date = COALESCE(${reportDate ?? null}::date, report_date),
       content     = COALESCE(${content ? JSON.stringify(content) : null}::jsonb, content)
-    WHERE id = ${reportId} AND player_id = ${playerId}
+    WHERE id = ${reportId} AND crm_player_id = ${crmPlayerId}
     RETURNING id, player_id, type, title, report_date::text AS report_date, content, created_at, updated_at
   `) as unknown as unknown[];
 
@@ -46,7 +51,10 @@ export async function DELETE(
   const err = await assertAdmin(req);
   if (err) return err;
   const { playerId, reportId } = await ctx.params;
+  const crmPlayerId = parseCrmPlayerId(playerId);
+  if (crmPlayerId === null) return new Response("Not found", { status: 404 });
+  if (!(await loadPlayer(crmPlayerId))) return new Response("Not found", { status: 404 });
 
-  await sql`DELETE FROM player_coaching_reports WHERE id = ${reportId} AND player_id = ${playerId}`;
+  await sql`DELETE FROM player_coaching_reports WHERE id = ${reportId} AND crm_player_id = ${crmPlayerId}`;
   return new Response(null, { status: 204 });
 }

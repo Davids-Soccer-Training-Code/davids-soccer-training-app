@@ -23,7 +23,7 @@ type RatedVideo = {
   video_title: string;
   video_url: string;
   category: string | null;
-  avg_rating: number;
+  avg_stars: number;
   rating_count: number;
   one_star: number;
   two_star: number;
@@ -202,7 +202,7 @@ export default function VideoReportsPage() {
                                 <svg
                                   key={star}
                                   className="h-5 w-5"
-                                  fill={star <= Math.round(video.avg_rating) ? "#10b981" : "none"}
+                                  fill={star <= Math.round(video.avg_stars) ? "#10b981" : "none"}
                                   stroke="#10b981"
                                   strokeWidth={2}
                                   viewBox="0 0 24 24"
@@ -216,7 +216,7 @@ export default function VideoReportsPage() {
                               ))}
                             </div>
                             <span className="text-sm font-semibold text-gray-900">
-                              {typeof video.avg_rating === 'number' ? video.avg_rating.toFixed(1) : Number(video.avg_rating).toFixed(1)}
+                              {typeof video.avg_stars === 'number' ? video.avg_stars.toFixed(1) : Number(video.avg_stars).toFixed(1)}
                             </span>
                             <span className="text-xs text-gray-500">
                               ({Number(video.rating_count)} ratings)
