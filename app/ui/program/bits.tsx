@@ -94,7 +94,7 @@ export function Ring({ done, total }: { done: number; total: number }) {
   const pct = total > 0 ? Math.max(0, Math.min(100, (done / total) * 100)) : 0;
   const p = Number(pct.toFixed(2));
   return (
-    <div className="ring" style={{ background: `conic-gradient(var(--green) ${p}%,#ddede3 ${p}%)` }}>
+    <div className="ring" style={{ ["--p" as string]: `${p}%` } as React.CSSProperties}>
       <div className="ring-inner">
         <div>
           {done}/{total}

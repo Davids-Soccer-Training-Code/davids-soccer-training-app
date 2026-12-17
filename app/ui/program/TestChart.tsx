@@ -37,7 +37,8 @@ export function TestChart({
   let hi: number;
   if (unit === "%") {
     lo = 0;
-    hi = 100;
+    const maxV = Math.max(...values);
+    hi = maxV > 100 ? maxV * 1.1 : 100;
   } else {
     lo = Math.min(...values);
     hi = Math.max(...values);
@@ -73,8 +74,8 @@ export function TestChart({
             const v = hi - ((hi - lo) * i) / (GRID_Y.length - 1);
             return (
               <g key={y}>
-                <line x1="28" x2="247" y1={y} y2={y} stroke="#e4ebe5" strokeDasharray="3 4" />
-                <text x="23" y={y + 3} fontSize="9" fill="#839189" textAnchor="end">
+                <line x1="28" x2="247" y1={y} y2={y} className="chart-grid-line" strokeDasharray="3 4" />
+                <text x="23" y={y + 3} fontSize="9" className="chart-label" textAnchor="end">
                   {fmtNum(v, span)}
                 </text>
               </g>
@@ -95,9 +96,9 @@ export function TestChart({
           {n > 1 ? <path d={line} fill="none" stroke="#008b62" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" /> : null}
           {points.map((p, i) => (
             <g key={`${p.date}-${i}`}>
-              <circle cx={xs[i]} cy={ys[i]} r="4" fill="#008b62" stroke="#fff" strokeWidth="1.8" />
+              <circle cx={xs[i]} cy={ys[i]} r="4" fill="#008b62" className="chart-point" strokeWidth="1.8" />
               {i % step === 0 ? (
-                <text x={xs[i]} y={ys[i] - 9} fontSize="9" fontWeight="650" fill="#1c7652" textAnchor="middle">
+                <text x={xs[i]} y={ys[i] - 9} fontSize="9" fontWeight="650" className="chart-value" textAnchor="middle">
                   {fmtNum(p.score, span)}
                 </text>
               ) : null}

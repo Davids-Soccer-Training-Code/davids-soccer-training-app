@@ -1,19 +1,32 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { CalendarEvent } from "@/lib/program/rules";
 import { Icon } from "./Icon";
 import { KIND_TONE, Pill, shortDate } from "./bits";
 
 export function EventDialog({ event, onClose }: { event: CalendarEvent | null; onClose: () => void }) {
+  const onCloseRef = useRef(onClose);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const isOpen = event !== null;
+
   useEffect(() => {
-    if (!event) return;
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.activeElement as HTMLElement | null;
+    closeBtn.current?.focus();
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") onClose();
+      if (ev.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [event, onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, [isOpen]);
 
   if (!event) return null;
   const { mon, day } = shortDate(event.date);
@@ -28,7 +41,7 @@ export function EventDialog({ event, onClose }: { event: CalendarEvent | null; o
       >
         <div className="row spread">
           <h2>{event.fullTitle}</h2>
-          <button className="navbtn" type="button" aria-label="Close" onClick={onClose}>
+          <button ref={closeBtn} className="navbtn" type="button" aria-label="Close" onClick={onClose}>
             <Icon name="X" size={15} />
           </button>
         </div>

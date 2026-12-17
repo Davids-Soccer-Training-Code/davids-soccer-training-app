@@ -104,7 +104,22 @@ export function Calendar({
       <div
         key={iso}
         className={cls}
-        onClick={onSelectDay ? () => onSelectDay(iso) : undefined}
+        {...(onSelectDay
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-label": `${shortDate(iso).mon.charAt(0)}${shortDate(iso).mon.slice(1).toLowerCase()} ${d}`,
+              "aria-pressed": selectedDay === iso,
+              onClick: () => onSelectDay(iso),
+              onKeyDown: (ev: React.KeyboardEvent) => {
+                if (ev.target !== ev.currentTarget) return;
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  onSelectDay(iso);
+                }
+              },
+            }
+          : {})}
         style={selectedDay === iso ? { outline: "2px solid var(--green)", outlineOffset: -2 } : undefined}
       >
         <div className="daynum">{d}</div>
