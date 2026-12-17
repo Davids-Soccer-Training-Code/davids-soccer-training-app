@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MIN_PASSWORD_LENGTH, newPasswordProblem, type WelcomeStep } from "@/lib/loginRules";
-import { DOMINANT_FEET } from "@/lib/welcomeRules";
+import { DOMINANT_FEET, MAX_LOCATION_LENGTH, MAX_SHIRT_SIZE_LENGTH } from "@/lib/welcomeRules";
 
 export type WelcomePlayer = {
   id: number;
@@ -15,6 +15,8 @@ export type WelcomePlayer = {
   position: string | null;
   secondaryPosition: string | null;
   dominantFoot: string | null;
+  shirtSize: string | null;
+  location: string | null;
   photoUrl: string | null;
 };
 
@@ -204,6 +206,8 @@ type Draft = {
   position: string;
   secondaryPosition: string;
   dominantFoot: string;
+  shirtSize: string;
+  location: string;
   photoUrl: string | null;
   uploading: boolean;
 };
@@ -218,6 +222,8 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
       position: p.position ?? "",
       secondaryPosition: p.secondaryPosition ?? "",
       dominantFoot: p.dominantFoot ?? "",
+      shirtSize: p.shirtSize ?? "",
+      location: p.location ?? "",
       photoUrl: p.photoUrl,
       uploading: false,
     }))
@@ -254,6 +260,8 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
         position: d.position,
         secondaryPosition: d.secondaryPosition || null,
         dominantFoot: d.dominantFoot,
+        shirtSize: d.shirtSize,
+        location: d.location,
         photoUrl: d.photoUrl,
       })),
     });
@@ -330,23 +338,61 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
             </select>
           </label>
 
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-gray-700">Shirt size</span>
+            <input
+              value={d.shirtSize}
+              onChange={(e) => patch(i, { shirtSize: e.target.value })}
+              placeholder="e.g. Youth M, Adult S"
+              maxLength={MAX_SHIRT_SIZE_LENGTH}
+              className={INPUT}
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-gray-700">Location</span>
+            <input
+              value={d.location}
+              onChange={(e) => patch(i, { location: e.target.value })}
+              placeholder="City or area, e.g. Gilbert, north Mesa"
+              maxLength={MAX_LOCATION_LENGTH}
+              className={INPUT}
+            />
+            <span className="block text-xs text-gray-500">
+              The general area is enough. It helps Coach David plan travel.
+            </span>
+          </label>
+
           <div className="space-y-2">
             <span className="block text-sm font-medium text-gray-700">Photo (optional)</span>
-            {d.photoUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={d.photoUrl} alt="" className="h-24 w-24 rounded-2xl object-cover" />
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              disabled={d.uploading}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void upload(i, file);
-              }}
-              className="block text-sm text-gray-700"
-            />
-            {d.uploading && <p className="text-xs text-gray-500">Uploading…</p>}
+            <div className="flex items-center gap-4">
+              {d.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={d.photoUrl} alt="" className="h-20 w-20 rounded-2xl object-cover" />
+              ) : (
+                <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50 text-2xl text-emerald-400">
+                  +
+                </div>
+              )}
+              <label
+                className={`inline-flex cursor-pointer items-center rounded-xl border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50 ${
+                  d.uploading ? "pointer-events-none opacity-60" : ""
+                }`}
+              >
+                {d.uploading ? "Uploading…" : d.photoUrl ? "Change photo" : "Upload photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={d.uploading}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void upload(i, file);
+                    e.target.value = "";
+                  }}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
         </section>
       ))}

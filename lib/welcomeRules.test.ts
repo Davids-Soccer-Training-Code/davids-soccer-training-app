@@ -11,6 +11,8 @@ const good = {
   position: "  CM ",
   secondaryPosition: "",
   dominantFoot: "Right",
+  shirtSize: " Youth M ",
+  location: " Gilbert ",
   photoUrl: null,
 };
 
@@ -23,9 +25,29 @@ test("a complete card is cleaned and trimmed", () => {
       position: "CM",
       secondaryPosition: null,
       dominantFoot: "Right",
+      shirtSize: "Youth M",
+      location: "Gilbert",
       photoUrl: null,
     },
   });
+});
+
+test("shirt size and location are required", () => {
+  assert.deepEqual(cleanWelcomePlayer({ ...good, shirtSize: " " }, TODAY), {
+    ok: false,
+    error: "Add a shirt size for each player.",
+  });
+  assert.deepEqual(cleanWelcomePlayer({ ...good, location: undefined }, TODAY), {
+    ok: false,
+    error: "Add a location for each player. The general area is enough.",
+  });
+});
+
+test("shirt size and location have length limits", () => {
+  assert.equal(cleanWelcomePlayer({ ...good, shirtSize: "x".repeat(21) }, TODAY).ok, false);
+  assert.equal(cleanWelcomePlayer({ ...good, shirtSize: "x".repeat(20) }, TODAY).ok, true);
+  assert.equal(cleanWelcomePlayer({ ...good, location: "x".repeat(121) }, TODAY).ok, false);
+  assert.equal(cleanWelcomePlayer({ ...good, location: "x".repeat(120) }, TODAY).ok, true);
 });
 
 test("birthday, secondary position and photo are kept when valid", () => {

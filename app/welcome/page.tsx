@@ -19,6 +19,8 @@ type PlayerRow = {
   position: string | null;
   secondary_position: string | null;
   dominant_foot: string | null;
+  shirt_size: string | null;
+  location: string | null;
   photo_url: string | null;
 };
 
@@ -57,7 +59,7 @@ export default async function WelcomePage() {
       ? ((await sql`
           SELECT c.id, c.name, c.birthday::text AS crm_birthday,
                  d.birthdate::text AS birthdate, d.position, d.secondary_position,
-                 d.dominant_foot, d.photo_url
+                 d.dominant_foot, d.shirt_size, d.location, d.photo_url
           FROM crm_players c
           LEFT JOIN player_details d ON d.crm_player_id = c.id
           WHERE c.parent_id = ${live.ownerId}
@@ -73,6 +75,8 @@ export default async function WelcomePage() {
     position: r.position,
     secondaryPosition: r.secondary_position,
     dominantFoot: r.dominant_foot,
+    shirtSize: r.shirt_size,
+    location: r.location,
     photoUrl: r.photo_url,
   }));
 

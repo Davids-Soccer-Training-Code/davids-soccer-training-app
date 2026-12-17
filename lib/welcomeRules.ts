@@ -3,6 +3,8 @@
 
 export const DOMINANT_FEET = ["Right", "Left", "Both"] as const;
 const MAX_POSITION_LENGTH = 40;
+export const MAX_SHIRT_SIZE_LENGTH = 20;
+export const MAX_LOCATION_LENGTH = 120;
 const EARLIEST_BIRTHDATE = "1990-01-01";
 
 export type WelcomePlayerInput = {
@@ -11,6 +13,8 @@ export type WelcomePlayerInput = {
   position: string;
   secondaryPosition: string | null;
   dominantFoot: string;
+  shirtSize: string;
+  location: string;
   photoUrl: string | null;
 };
 
@@ -52,6 +56,21 @@ export function cleanWelcomePlayer(
     return { ok: false, error: "Pick a dominant foot for each player." };
   }
 
+  // Required because the kid's profile counts them as missing otherwise.
+  const shirtSize = text(r.shirtSize);
+  if (!shirtSize) return { ok: false, error: "Add a shirt size for each player." };
+  if (shirtSize.length > MAX_SHIRT_SIZE_LENGTH) {
+    return { ok: false, error: `Shirt size can be up to ${MAX_SHIRT_SIZE_LENGTH} characters.` };
+  }
+
+  const location = text(r.location);
+  if (!location) {
+    return { ok: false, error: "Add a location for each player. The general area is enough." };
+  }
+  if (location.length > MAX_LOCATION_LENGTH) {
+    return { ok: false, error: `Location can be up to ${MAX_LOCATION_LENGTH} characters.` };
+  }
+
   const birth = text(r.birthdate);
   if (birth && !isValidBirthdate(birth, today)) {
     return { ok: false, error: "Enter a valid birthday." };
@@ -74,6 +93,8 @@ export function cleanWelcomePlayer(
       position,
       secondaryPosition: secondary || null,
       dominantFoot,
+      shirtSize,
+      location,
       photoUrl,
     },
   };

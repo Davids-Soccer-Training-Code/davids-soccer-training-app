@@ -59,17 +59,20 @@ export async function POST(req: NextRequest) {
   for (const p of cleaned) {
     await sql`
       INSERT INTO player_details (
-        crm_player_id, birthdate, position, secondary_position, dominant_foot, photo_url, updated_at
+        crm_player_id, birthdate, position, secondary_position, dominant_foot,
+        shirt_size, location, photo_url, updated_at
       )
       VALUES (
         ${p.crmPlayerId}, ${p.birthdate}, ${p.position}, ${p.secondaryPosition},
-        ${p.dominantFoot}, ${p.photoUrl}, now()
+        ${p.dominantFoot}, ${p.shirtSize}, ${p.location}, ${p.photoUrl}, now()
       )
       ON CONFLICT (crm_player_id) DO UPDATE SET
         birthdate          = COALESCE(EXCLUDED.birthdate, player_details.birthdate),
         position           = EXCLUDED.position,
         secondary_position = EXCLUDED.secondary_position,
         dominant_foot      = EXCLUDED.dominant_foot,
+        shirt_size         = EXCLUDED.shirt_size,
+        location           = EXCLUDED.location,
         photo_url          = COALESCE(EXCLUDED.photo_url, player_details.photo_url),
         updated_at         = now()
     `;
