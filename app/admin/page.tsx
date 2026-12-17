@@ -43,11 +43,6 @@ const ownerSections = [
     href: "/admin/players",
   },
   {
-    title: "Accounts",
-    description: "Create parent accounts and link players from CRM.",
-    href: "/admin/private-sessions",
-  },
-  {
     title: "Group Training",
     description: "Manage group sessions, signups, and scorecards.",
     href: "/admin/group-training",

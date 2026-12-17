@@ -2,23 +2,15 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, ChevronRight, Users } from "lucide-react";
-
-type Parent = {
-  id: string;
-  name: string | null;
-  email: string | null;
-};
 
 type Player = {
   id: string;
-  parent_id: string;
   name: string;
   team_level: string | null;
   primary_position: string | null;
   secondary_position: string | null;
-  birthdate: string | null;
   profile_photo_url: string | null;
   parentName: string;
 };
@@ -44,27 +36,14 @@ export default function AdminPlayersPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
-  async function loadPlayers() {
+  async function loadPlayers(q: string) {
     setLoading(true);
     setError(null);
     try {
-      const { parents } = await apiFetch<{ parents: Parent[] }>("/api/admin/parents");
-
-      const playerArrays = await Promise.all(
-        (parents ?? []).map(async (p) => {
-          const { players: pls } = await apiFetch<{ players: Player[] }>(
-            `/api/admin/parents/${p.id}/players`
-          );
-          return (pls ?? []).map((pl) => ({
-            ...pl,
-            parentName: p.name ?? p.email ?? p.id,
-          }));
-        })
+      const { players: list } = await apiFetch<{ players: Player[] }>(
+        `/api/admin/players?q=${encodeURIComponent(q)}`
       );
-
-      setPlayers(
-        playerArrays.flat().sort((a, b) => a.name.localeCompare(b.name))
-      );
+      setPlayers(list ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load players.");
     } finally {
@@ -73,18 +52,11 @@ export default function AdminPlayersPage() {
   }
 
   useEffect(() => {
-    void loadPlayers();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const t = setTimeout(() => void loadPlayers(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return players;
-    return players.filter((p) =>
-      [p.name, p.parentName, p.team_level, p.primary_position, p.secondary_position]
-        .some((v) => v?.toLowerCase().includes(q))
-    );
-  }, [players, search]);
+  const filtered = players;
 
   return (
     <div className="min-h-screen bg-emerald-50">
@@ -118,7 +90,7 @@ export default function AdminPlayersPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, parent, team, position…"
+            placeholder="Search kids by name (2+ letters)…"
             className="w-full rounded-2xl border border-emerald-200 bg-white py-3 pl-10 pr-4 text-sm shadow-sm outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-50"
           />
           {search && (

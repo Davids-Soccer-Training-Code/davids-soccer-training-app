@@ -1059,12 +1059,6 @@ export default async function GroupTrainingPage() {
             >
               Back to admin
             </Link>
-            <Link
-              href="/admin/private-sessions"
-              className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300"
-            >
-              Open private sessions
-            </Link>
           </div>
         </div>
 
@@ -1736,12 +1730,6 @@ export default async function GroupTrainingPage() {
                                       <div className="text-gray-700">
                                         {signup.linked_parent_name || "Linked parent"}
                                       </div>
-                                      <Link
-                                        href={`/admin/parent/${signup.linked_parent_id}`}
-                                        className="font-semibold text-emerald-700 hover:text-emerald-800"
-                                      >
-                                        View parent
-                                      </Link>
                                     </div>
                                   ) : (
                                     <span className="text-xs text-red-700">Not linked</span>
@@ -1849,12 +1837,6 @@ export default async function GroupTrainingPage() {
                                       <div className="text-gray-700">
                                         {signup.linked_parent_name || "Linked parent"}
                                       </div>
-                                      <Link
-                                        href={`/admin/parent/${signup.linked_parent_id}`}
-                                        className="font-semibold text-emerald-700 hover:text-emerald-800"
-                                      >
-                                        View parent
-                                      </Link>
                                     </div>
                                   ) : (
                                     <span className="text-xs text-red-700">Not linked</span>

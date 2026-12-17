@@ -5,6 +5,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
 import { COACH_LABELS, COACH_SLUGS, type CoachSlug } from "@/lib/bookingSchedule";
+import { CRM_BASE_URL } from "@/lib/crmBridge";
 import { CoachSessionsClient, type CoachSession } from "./ui/CoachSessionsClient";
 import { requireStaffPage } from "@/lib/requireStaff";
 
@@ -22,7 +23,7 @@ type Row = {
   date: string;
   start: string;
   end: string;
-  parent_app_id: string | null;
+  crm_parent_id: number | null;
   parent_name: string | null;
   players: PlayerRef[];
   location: string | null;
@@ -57,7 +58,7 @@ export default async function CoachSessionsPage() {
         to_char((s.session_date::timestamptz) AT TIME ZONE 'America/Phoenix', 'YYYY-MM-DD') AS date,
         to_char((s.session_date::timestamptz) AT TIME ZONE 'America/Phoenix', 'HH24:MI') AS start,
         to_char((COALESCE(s.session_end_date, s.session_date + interval '1 hour')::timestamptz) AT TIME ZONE 'America/Phoenix', 'HH24:MI') AS "end",
-        pa.id AS parent_app_id,
+        p.id AS crm_parent_id,
         p.name AS parent_name,
         COALESCE(
           json_agg(json_build_object('appId', app.id, 'crmId', pl.id, 'name', pl.name)
@@ -71,13 +72,12 @@ export default async function CoachSessionsPage() {
       FROM crm_sessions s
       LEFT JOIN crm_staff st ON st.id = s.coach_id
       LEFT JOIN crm_parents p ON p.id = s.parent_id
-      LEFT JOIN parents pa ON pa.crm_parent_id = p.id
       LEFT JOIN crm_session_attendees a ON a.source = 'regular' AND a.session_id = s.id
       LEFT JOIN crm_players pl ON pl.id = a.player_id
       LEFT JOIN players app ON app.crm_player_id = pl.id
       WHERE s.cancelled IS NOT TRUE
         AND (s.session_date::timestamptz) >= now() - interval '3 hours'
-      GROUP BY s.id, st.slug, pa.id, p.name
+      GROUP BY s.id, st.slug, p.id, p.name
       UNION ALL
       SELECT
         st.slug AS staff_slug,
@@ -85,7 +85,7 @@ export default async function CoachSessionsPage() {
         to_char((s.session_date::timestamptz) AT TIME ZONE 'America/Phoenix', 'YYYY-MM-DD') AS date,
         to_char((s.session_date::timestamptz) AT TIME ZONE 'America/Phoenix', 'HH24:MI') AS start,
         to_char((COALESCE(s.session_end_date, s.session_date + interval '1 hour')::timestamptz) AT TIME ZONE 'America/Phoenix', 'HH24:MI') AS "end",
-        pa.id AS parent_app_id,
+        p.id AS crm_parent_id,
         p.name AS parent_name,
         COALESCE(
           json_agg(json_build_object('appId', app.id, 'crmId', pl.id, 'name', pl.name)
@@ -99,13 +99,12 @@ export default async function CoachSessionsPage() {
       FROM crm_first_sessions s
       LEFT JOIN crm_staff st ON st.id = s.coach_id
       LEFT JOIN crm_parents p ON p.id = s.parent_id
-      LEFT JOIN parents pa ON pa.crm_parent_id = p.id
       LEFT JOIN crm_session_attendees a ON a.source = 'first' AND a.session_id = s.id
       LEFT JOIN crm_players pl ON pl.id = a.player_id
       LEFT JOIN players app ON app.crm_player_id = pl.id
       WHERE s.cancelled IS NOT TRUE
         AND (s.session_date::timestamptz) >= now() - interval '3 hours'
-      GROUP BY s.id, st.slug, pa.id, p.name
+      GROUP BY s.id, st.slug, p.id, p.name
     ) u
     ORDER BY u.date, u.start
   `) as unknown as Row[];
@@ -119,7 +118,7 @@ export default async function CoachSessionsPage() {
       date: r.date,
       start: r.start,
       end: r.end,
-      parentAppId: r.parent_app_id,
+      crmParentUrl: r.crm_parent_id ? `${CRM_BASE_URL}/contacts/${r.crm_parent_id}` : null,
       parentName: r.parent_name,
       players: Array.isArray(r.players) ? r.players : [],
       title: r.title,

@@ -59,9 +59,9 @@ export type CoachPlayer = {
   // was matched to it only by being in the family that booked.
   unconfirmed: boolean;
   parentName: string | null;
-  parentAppId: string | null;
-  // Contact details live on the card because /admin/parent is owner-only — a
-  // coach following the parent link just hits the unlock screen.
+  crmParentUrl: string | null;
+  // Contact details live on the card so a coach does not need the CRM contact
+  // page for a phone number.
   parentPhone: string | null;
   parentEmail: string | null;
   secondParentName: string | null;
@@ -206,8 +206,7 @@ function CheckItem({
 
 /**
  * The parent's phone and email, right on the card. The parent link above goes
- * to /admin/parent, which is owner-only — so for a coach it's a locked door.
- * These are real links, not text, so a coach on a phone can tap to call or
+ * to the CRM contact page, which a coach may not have open. These are real links, not text, so a coach on a phone can tap to call or
  * text without copying digits by hand.
  */
 function ContactRow({ p }: { p: CoachPlayer }) {
@@ -558,9 +557,11 @@ function PlayerCard({ p, focused }: { p: CoachPlayer; focused: boolean }) {
             <div className="text-lg font-bold tracking-tight text-gray-900">{p.name}</div>
           )}
           <div className="mt-0.5 text-sm text-gray-600">
-            {p.parentAppId && p.parentName ? (
+            {p.crmParentUrl && p.parentName ? (
               <Link
-                href={`/admin/parent/${p.parentAppId}`}
+                href={p.crmParentUrl}
+                target="_blank"
+                rel="noreferrer"
                 className="underline-offset-2 hover:underline"
               >
                 {p.parentName}

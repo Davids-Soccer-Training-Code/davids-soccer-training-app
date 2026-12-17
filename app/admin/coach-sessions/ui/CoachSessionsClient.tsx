@@ -14,7 +14,7 @@ export type CoachSession = {
   date: string; // YYYY-MM-DD (Arizona)
   start: string; // HH:MM
   end: string; // HH:MM
-  parentAppId: string | null;
+  crmParentUrl: string | null;
   parentName: string | null;
   players: PlayerRef[];
   title: string | null;
@@ -77,9 +77,11 @@ function SessionCard({ s, coach }: { s: CoachSession; coach: CoachSlug }) {
             {s.parentName && (
               <span className="text-gray-500">
                 {" · parent "}
-                {s.parentAppId ? (
+                {s.crmParentUrl ? (
                   <Link
-                    href={`/admin/parent/${s.parentAppId}`}
+                    href={s.crmParentUrl}
+                    target="_blank"
+                    rel="noreferrer"
                     className="text-gray-600 underline-offset-2 hover:text-emerald-700 hover:underline"
                   >
                     {s.parentName}
@@ -91,9 +93,11 @@ function SessionCard({ s, coach }: { s: CoachSession; coach: CoachSlug }) {
             )}
           </>
         ) : s.parentName ? (
-          s.parentAppId ? (
+          s.crmParentUrl ? (
             <Link
-              href={`/admin/parent/${s.parentAppId}`}
+              href={s.crmParentUrl}
+                    target="_blank"
+                    rel="noreferrer"
               className="font-semibold text-emerald-700 underline-offset-2 hover:underline"
             >
               {s.parentName}

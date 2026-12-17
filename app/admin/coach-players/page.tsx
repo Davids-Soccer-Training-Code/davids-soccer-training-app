@@ -5,6 +5,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { sql } from "@/db";
 import { COACH_LABELS, COACH_SLUGS, type CoachSlug } from "@/lib/bookingSchedule";
+import { CRM_BASE_URL } from "@/lib/crmBridge";
 import { CoachPlayersClient, type CoachPlayer } from "./ui/CoachPlayersClient";
 import { requireStaffPage } from "@/lib/requireStaff";
 
@@ -16,7 +17,7 @@ type Row = {
   name: string;
   app_id: string | null;
   parent_name: string | null;
-  parent_app_id: string | null;
+  crm_parent_id: number | null;
   parent_phone: string | null;
   parent_email: string | null;
   second_parent_name: string | null;
@@ -190,7 +191,7 @@ export default async function CoachPlayersPage({
       pl.name,
       app.id          AS app_id,
       p.name          AS parent_name,
-      pa.id           AS parent_app_id,
+      p.id            AS crm_parent_id,
       -- The CRM is where a parent's number actually gets kept up to date, so it
       -- wins; the app account is the fallback for families added through
       -- signup rather than through the CRM.
@@ -250,7 +251,7 @@ export default async function CoachPlayersPage({
     LEFT JOIN used u ON u.package_id = pk.id
     LEFT JOIN player_checklist pc ON pc.crm_player_id = pl.id
     LEFT JOIN player_details pd ON pd.crm_player_id = pl.id
-    GROUP BY a.coach, pl.id, pl.name, pl.parent_id, app.id, p.name, pa.id,
+    GROUP BY a.coach, pl.id, pl.name, pl.parent_id, app.id, p.name, p.id, pa.id,
              p.phone, p.email, p.secondary_parent_name, pa.phone, pa.email,
              pk.package_type, pk.total_sessions, u.done, u.booked,
              pc.has_shirt, pc.has_photo,
@@ -300,7 +301,7 @@ export default async function CoachPlayersPage({
       crmNotes: r.crm_notes,
       unconfirmed: r.unconfirmed,
       parentName: r.parent_name,
-      parentAppId: r.parent_app_id,
+      crmParentUrl: r.crm_parent_id ? `${CRM_BASE_URL}/contacts/${r.crm_parent_id}` : null,
       parentPhone: r.parent_phone,
       parentEmail: r.parent_email,
       secondParentName: r.second_parent_name,
