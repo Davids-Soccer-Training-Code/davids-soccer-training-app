@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export async function POST(
   req: NextRequest,
@@ -9,8 +9,9 @@ export async function POST(
 ) {
   // 1. Authentication & Authorization
   const { playerId, videoId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   // 2. Parse request body
   const body = (await req.json().catch(() => null)) as {
@@ -36,15 +37,15 @@ export async function POST(
 
       await sql`
         INSERT INTO video_engagement (
-          player_id, video_id, watched, watch_count,
+          crm_player_id, video_id, watched, watch_count,
           first_watched_at, last_watched_at, started_at,
           last_position_seconds, total_watch_time_seconds
         )
         VALUES (
-          ${playerId}, ${videoId}, true, 1, ${now}, ${now}, ${now},
+          ${crmPlayerId}, ${videoId}, true, 1, ${now}, ${now}, ${now},
           ${defaultPosition}, ${totalTime || 0}
         )
-        ON CONFLICT (player_id, video_id)
+        ON CONFLICT (crm_player_id, video_id)
         DO UPDATE SET
           watched = true,
           watch_count = video_engagement.watch_count + 1,
@@ -64,15 +65,15 @@ export async function POST(
       // Update watch progress (for continue watching feature)
       await sql`
         INSERT INTO video_engagement (
-          player_id, video_id, watched, watch_count,
+          crm_player_id, video_id, watched, watch_count,
           started_at, last_watched_at,
           last_position_seconds, total_watch_time_seconds
         )
         VALUES (
-          ${playerId}, ${videoId}, true, 1, ${now}, ${now},
+          ${crmPlayerId}, ${videoId}, true, 1, ${now}, ${now},
           ${position || 0}, ${totalTime || 0}
         )
-        ON CONFLICT (player_id, video_id)
+        ON CONFLICT (crm_player_id, video_id)
         DO UPDATE SET
           last_position_seconds = ${position || 0},
           total_watch_time_seconds = ${totalTime || 0},
@@ -85,13 +86,13 @@ export async function POST(
       // Mark as completed (implies watched)
       await sql`
         INSERT INTO video_engagement (
-          player_id, video_id, watched, completed, watch_count,
+          crm_player_id, video_id, watched, completed, watch_count,
           first_watched_at, last_watched_at, completed_at
         )
         VALUES (
-          ${playerId}, ${videoId}, true, true, 1, ${now}, ${now}, ${now}
+          ${crmPlayerId}, ${videoId}, true, true, 1, ${now}, ${now}, ${now}
         )
-        ON CONFLICT (player_id, video_id)
+        ON CONFLICT (crm_player_id, video_id)
         DO UPDATE SET
           watched = true,
           completed = true,
@@ -110,12 +111,12 @@ export async function POST(
 
       await sql`
         INSERT INTO video_engagement (
-          player_id, video_id, rating_stars
+          crm_player_id, video_id, rating_stars
         )
         VALUES (
-          ${playerId}, ${videoId}, ${rating}
+          ${crmPlayerId}, ${videoId}, ${rating}
         )
-        ON CONFLICT (player_id, video_id)
+        ON CONFLICT (crm_player_id, video_id)
         DO UPDATE SET
           rating_stars = ${rating},
           updated_at = ${now}

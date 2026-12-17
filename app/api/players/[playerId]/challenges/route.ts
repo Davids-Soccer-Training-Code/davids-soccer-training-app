@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { getPlayerSessionStats } from "@/lib/playerIdentity";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -28,8 +29,13 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
+
+  // Challenges open up once the kid has trained at least one session.
+  const stats = await getPlayerSessionStats(crmPlayerId);
+  if (stats.count === 0) return Response.json({ challenges: [] });
 
   const rows = (await sql`
     SELECT
@@ -44,12 +50,8 @@ export async function GET(
       cs.created_at AS submission_created_at
     FROM challenges c
     LEFT JOIN challenge_submissions cs
-      ON cs.challenge_id = c.id AND cs.player_id = ${playerId}
+      ON cs.challenge_id = c.id AND cs.crm_player_id = ${crmPlayerId}
     WHERE c.active = true
-      AND EXISTS (
-        SELECT 1 FROM player_sessions
-        WHERE player_id = ${playerId} AND published = true
-      )
     ORDER BY c.created_at DESC
   `) as unknown as ChallengeRow[];
 

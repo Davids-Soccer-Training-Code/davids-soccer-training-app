@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 type ConversationRow = {
   id: string;
@@ -26,14 +26,15 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   // Get or create conversation
   let rows = (await sql`
-    SELECT id, player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
+    SELECT id, crm_player_id::text AS player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
     FROM player_conversations
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as ConversationRow[];
 
@@ -42,9 +43,10 @@ export async function GET(
   // Create if doesn't exist
   if (!conversation) {
     rows = (await sql`
-      INSERT INTO player_conversations (player_id)
-      VALUES (${playerId})
-      RETURNING id, player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
+      INSERT INTO player_conversations (crm_player_id)
+      VALUES (${crmPlayerId})
+      ON CONFLICT (crm_player_id) DO UPDATE SET crm_player_id = EXCLUDED.crm_player_id
+      RETURNING id, crm_player_id::text AS player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
     `) as unknown as ConversationRow[];
     conversation = rows[0];
   }
@@ -69,13 +71,14 @@ export async function DELETE(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   // Delete conversation and all associated data (cascade will handle messages)
   await sql`
     DELETE FROM player_conversations
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
   `;
 
   return Response.json({ ok: true });

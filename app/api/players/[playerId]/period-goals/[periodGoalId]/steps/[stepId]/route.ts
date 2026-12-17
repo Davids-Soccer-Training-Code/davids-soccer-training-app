@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
 
 import { sql } from "@/db";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 async function assertOwnsStep(
   req: NextRequest,
@@ -9,20 +9,17 @@ async function assertOwnsStep(
   periodGoalId: string,
   stepId: string,
 ) {
-  const token = await getToken({ req, secret: process.env.AUTH_SECRET });
-  const parentId = token?.sub;
-  if (!parentId)
-    return { ok: false as const, res: new Response("Unauthorized", { status: 401 }) };
+  const access = await assertPlayerAccess(req, playerId);
+  if (!access.ok) return access;
+  const { crmPlayerId } = access;
 
   const rows = (await sql`
     SELECT s.id
     FROM player_goal_steps s
     JOIN player_period_goals g ON g.id = s.period_goal_id
-    JOIN players p ON p.id = g.player_id
     WHERE s.id = ${stepId}
       AND s.period_goal_id = ${periodGoalId}
-      AND g.player_id = ${playerId}
-      AND p.parent_id = ${parentId}
+      AND g.crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as Array<{ id: string }>;
 
@@ -50,7 +47,7 @@ export async function PATCH(
     SET
       completed    = ${completed},
       completed_at = ${completed ? sql`now()` : sql`NULL`}
-    WHERE id = ${stepId}
+    WHERE id = ${stepId} AND period_goal_id = ${periodGoalId}
     RETURNING
       id,
       period_goal_id,

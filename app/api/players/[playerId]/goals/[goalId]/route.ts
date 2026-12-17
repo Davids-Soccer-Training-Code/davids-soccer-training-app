@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 type PlayerGoalRow = {
   id: string;
@@ -28,13 +28,14 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string; goalId: string }> }
 ) {
   const { playerId, goalId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,
@@ -43,7 +44,7 @@ export async function GET(
       created_at,
       updated_at
     FROM player_goals
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as PlayerGoalRow[];
 
@@ -58,14 +59,15 @@ export async function PATCH(
   ctx: { params: Promise<{ playerId: string; goalId: string }> }
 ) {
   const { playerId, goalId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   // First, check if the goal exists and get its set_by value
   const existingGoal = (await sql`
     SELECT set_by
     FROM player_goals
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as Array<{ set_by: 'parent' | 'coach' }>;
 
@@ -119,10 +121,10 @@ export async function PATCH(
         WHEN ${wantsCompleted} AND NOT ${completed} THEN NULL
         ELSE completed_at
       END
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,
@@ -143,14 +145,15 @@ export async function DELETE(
   ctx: { params: Promise<{ playerId: string; goalId: string }> }
 ) {
   const { playerId, goalId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   // First, check if the goal exists and get its set_by value
   const existingGoal = (await sql`
     SELECT set_by
     FROM player_goals
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as Array<{ set_by: 'parent' | 'coach' }>;
 
@@ -165,7 +168,7 @@ export async function DELETE(
 
   const rows = (await sql`
     DELETE FROM player_goals
-    WHERE id = ${goalId} AND player_id = ${playerId}
+    WHERE id = ${goalId} AND crm_player_id = ${crmPlayerId}
     RETURNING id
   `) as unknown as Array<{ id: string }>;
 

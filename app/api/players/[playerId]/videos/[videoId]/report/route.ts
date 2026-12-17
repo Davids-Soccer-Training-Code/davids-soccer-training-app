@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -9,8 +9,9 @@ export async function POST(
   ctx: { params: Promise<{ playerId: string; videoId: string }> }
 ) {
   const { playerId, videoId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   try {
     const body = await req.json();
@@ -32,8 +33,8 @@ export async function POST(
     }
 
     await sql`
-      INSERT INTO video_reports (video_id, player_id, reason, description)
-      VALUES (${videoId}, ${playerId}, ${reason}, ${description || null})
+      INSERT INTO video_reports (video_id, crm_player_id, reason, description)
+      VALUES (${videoId}, ${crmPlayerId}, ${reason}, ${description || null})
     `;
 
     return Response.json({ success: true });

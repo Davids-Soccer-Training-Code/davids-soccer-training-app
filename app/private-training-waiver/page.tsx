@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { getServerSession } from "next-auth";
 
 import WaiverSigningForm from "@/app/private-training-waiver/WaiverSigningForm";
 import { ParentPortalHeader } from "@/app/ui/ParentPortalHeader";
 import { PublicSiteHeader } from "@/app/ui/PublicSiteHeader";
 import { sql } from "@/db";
+import { listPlayersForParent } from "@/lib/playerIdentity";
+import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,6 @@ type ParentRow = {
   email: string | null;
   phone: string | null;
   name: string | null;
-  is_admin: boolean;
 };
 
 type PlayerRow = {
@@ -24,32 +24,32 @@ type PlayerRow = {
 
 export default async function PrivateTrainingWaiverPage() {
   const authSession = await getServerSession(authOptions);
-  const parentId = authSession?.user?.id ?? null;
+  const user = authSession?.user;
+  const parentId =
+    user?.kind === "parent" && typeof user.crmParentId === "number" ? user.crmParentId : null;
 
   let parent: ParentRow = {
     email: null,
     phone: null,
     name: null,
-    is_admin: false,
   };
 
   let players: PlayerRow[] = [];
 
   if (parentId) {
     const parentRows = (await sql`
-      SELECT email, phone, name, is_admin
-      FROM parents
+      SELECT nullif(btrim(email), '') AS email, nullif(btrim(phone), '') AS phone, btrim(name) AS name
+      FROM crm_parents
       WHERE id = ${parentId}
       LIMIT 1
     `) as unknown as ParentRow[];
     parent = parentRows[0] ?? parent;
 
-    players = (await sql`
-      SELECT id, name, birthdate::text AS birthdate
-      FROM players
-      WHERE parent_id = ${parentId}
-      ORDER BY created_at ASC
-    `) as unknown as PlayerRow[];
+    players = (await listPlayersForParent(parentId)).map((p) => ({
+      id: String(p.id),
+      name: p.name,
+      birthdate: p.birthdate,
+    }));
   }
 
   const callbackUrl = "/private-training-waiver";
@@ -60,7 +60,7 @@ export default async function PrivateTrainingWaiverPage() {
         <ParentPortalHeader
           title="1 on 1 Waiver"
           subtitle="Review the waiver, then sign with your typed name."
-          isAdmin={parent.is_admin}
+          isAdmin={false}
           email={parent.email}
           phone={parent.phone}
         />

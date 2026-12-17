@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 type PlayerGoalRow = {
   id: string;
@@ -28,13 +28,14 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string }> },
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const rows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,
@@ -43,7 +44,7 @@ export async function GET(
       created_at,
       updated_at
     FROM player_goals
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY completed ASC, due_date ASC NULLS LAST, created_at DESC
     LIMIT 500
   `) as unknown as PlayerGoalRow[];
@@ -56,8 +57,9 @@ export async function POST(
   ctx: { params: Promise<{ playerId: string }> },
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const body = (await req.json().catch(() => null)) as {
     name?: string;
@@ -73,9 +75,9 @@ export async function POST(
   }
 
   const rows = (await sql`
-    INSERT INTO player_goals (player_id, name, due_date, completed, completed_at, set_by)
+    INSERT INTO player_goals (crm_player_id, name, due_date, completed, completed_at, set_by)
     VALUES (
-      ${playerId},
+      ${crmPlayerId},
       ${name},
       ${dueDate}::date,
       false,
@@ -84,7 +86,7 @@ export async function POST(
     )
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       name,
       due_date::text AS due_date,
       completed,

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
 import { sendSmsViaTwilio } from "@/lib/twilio";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +24,9 @@ export async function POST(
   ctx: { params: Promise<{ playerId: string; challengeId: string }> }
 ) {
   const { playerId, challengeId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const body = await req.json().catch(() => null);
   if (!body) return new Response("Invalid JSON", { status: 400 });
@@ -43,23 +44,23 @@ export async function POST(
 
   const rows = (await sql`
     INSERT INTO challenge_submissions (
-      challenge_id, player_id, video_url, is_youtube, notes, public
+      challenge_id, crm_player_id, video_url, is_youtube, notes, public
     )
     VALUES (
       ${challengeId},
-      ${playerId},
+      ${crmPlayerId},
       ${(video_url as string).trim()},
       ${is_youtube === true},
       ${notes && typeof notes === "string" ? notes.trim() || null : null},
       ${isPublic === true}
     )
-    ON CONFLICT (challenge_id, player_id) DO UPDATE SET
+    ON CONFLICT (challenge_id, crm_player_id) DO UPDATE SET
       video_url = EXCLUDED.video_url,
       is_youtube = EXCLUDED.is_youtube,
       notes = EXCLUDED.notes,
       public = EXCLUDED.public,
       updated_at = now()
-    RETURNING id, challenge_id, player_id, video_url, is_youtube, notes, public,
+    RETURNING id, challenge_id, crm_player_id::text AS player_id, video_url, is_youtube, notes, public,
               status, seen_at, created_at, updated_at
   `) as unknown as SubmissionRow[];
 
@@ -70,9 +71,9 @@ export async function POST(
     try {
       const infoRows = (await sql`
         SELECT p.name AS player_name, c.title AS challenge_title
-        FROM players p
+        FROM crm_players p
         CROSS JOIN challenges c
-        WHERE p.id = ${playerId} AND c.id = ${challengeId}
+        WHERE p.id = ${crmPlayerId} AND c.id = ${challengeId}
         LIMIT 1
       `) as unknown as Array<{ player_name: string; challenge_title: string }>;
 
@@ -96,8 +97,9 @@ export async function PATCH(
   ctx: { params: Promise<{ playerId: string; challengeId: string }> }
 ) {
   const { playerId, challengeId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const body = await req.json().catch(() => null);
   if (!body) return new Response("Invalid JSON", { status: 400 });
@@ -113,8 +115,8 @@ export async function PATCH(
       public = ${isPublic === true},
       notes = ${notes && typeof notes === "string" ? notes.trim() || null : null},
       updated_at = now()
-    WHERE challenge_id = ${challengeId} AND player_id = ${playerId}
-    RETURNING id, challenge_id, player_id, video_url, is_youtube, notes, public,
+    WHERE challenge_id = ${challengeId} AND crm_player_id = ${crmPlayerId}
+    RETURNING id, challenge_id, crm_player_id::text AS player_id, video_url, is_youtube, notes, public,
               status, seen_at, created_at, updated_at
   `) as unknown as SubmissionRow[];
 

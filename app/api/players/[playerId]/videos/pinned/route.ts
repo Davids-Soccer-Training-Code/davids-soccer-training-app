@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -25,8 +25,9 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   try {
     // Get pinned videos with full video details
@@ -37,7 +38,7 @@ export async function GET(
         v.category, v.thumbnail_url, v.duration, v.channel
       FROM coach_video_pins cvp
       INNER JOIN videos v ON cvp.video_id = v.id
-      WHERE cvp.player_id = ${playerId}
+      WHERE cvp.crm_player_id = ${crmPlayerId}
         AND v.published = true
       ORDER BY cvp.priority DESC, cvp.created_at DESC
     `) as unknown as PinnedVideoRow[];

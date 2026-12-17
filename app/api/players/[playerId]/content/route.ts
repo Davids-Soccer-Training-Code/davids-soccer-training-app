@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 type UploadRow = {
   id: string;
@@ -21,14 +21,15 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string }> },
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   // Get all uploads for this player
   const uploads = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       video_url,
       description,
       status,
@@ -39,7 +40,7 @@ export async function GET(
       created_at,
       updated_at
     FROM player_video_uploads
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY created_at DESC
     LIMIT 100
   `) as unknown as UploadRow[];
@@ -51,7 +52,7 @@ export async function GET(
   const countRows = (await sql`
     SELECT COUNT(*) as count
     FROM player_video_uploads
-    WHERE player_id = ${playerId} AND upload_month = ${uploadMonth}::date
+    WHERE crm_player_id = ${crmPlayerId} AND upload_month = ${uploadMonth}::date
   `) as unknown as Array<{ count: string }>;
 
   const currentMonthCount = parseInt(countRows[0].count, 10);

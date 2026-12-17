@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 import {
   computeRecommendations,
   type VideoRow,
@@ -26,8 +26,9 @@ export async function GET(
 
   // 1. Authentication & Authorization
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   try {
     // 2. Fetch data in parallel for performance
@@ -45,7 +46,7 @@ export async function GET(
       sql`
         SELECT id, data, computed_at
         FROM player_profiles
-        WHERE player_id = ${playerId}
+        WHERE crm_player_id = ${crmPlayerId}
         ORDER BY computed_at DESC
         LIMIT 1
       ` as unknown as Promise<PlayerProfileRow[]>,
@@ -55,14 +56,14 @@ export async function GET(
         SELECT video_id, watched, completed, rating_stars as rating,
                watch_count, last_watched_at
         FROM video_engagement
-        WHERE player_id = ${playerId}
+        WHERE crm_player_id = ${crmPlayerId}
       ` as unknown as Promise<VideoEngagementRow[]>,
 
       // Get coach-pinned videos
       sql`
         SELECT cvp.video_id, cvp.priority, cvp.note
         FROM coach_video_pins cvp
-        WHERE cvp.player_id = ${playerId}
+        WHERE cvp.crm_player_id = ${crmPlayerId}
         ORDER BY cvp.priority DESC
       ` as unknown as Promise<
         Array<{ video_id: string; priority: number; note: string | null }>

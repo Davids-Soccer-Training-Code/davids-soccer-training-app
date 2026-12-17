@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 type VideoRow = {
   id: string;
@@ -11,7 +11,7 @@ type VideoRow = {
   category: string | null;
   published: boolean;
   source: string;
-  recommended_by_parent_id: string | null;
+  recommended_by_crm_parent_id: number | null;
   created_at: string;
 };
 
@@ -20,8 +20,12 @@ export async function POST(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { viewer } = auth;
+  if (viewer.kind !== "parent") {
+    return new Response("Only parents can recommend videos.", { status: 403 });
+  }
 
   const body = (await req.json().catch(() => null)) as {
     video_url?: string;
@@ -39,7 +43,7 @@ export async function POST(
   const unpublishedCount = (await sql`
     SELECT COUNT(*) as count
     FROM videos
-    WHERE recommended_by_parent_id = ${auth.parentId} AND published = false
+    WHERE recommended_by_crm_parent_id = ${viewer.crmParentId} AND published = false
   `) as unknown as Array<{ count: string }>;
 
   const count = parseInt(unpublishedCount[0].count, 10);
@@ -57,7 +61,7 @@ export async function POST(
       video_url,
       published,
       source,
-      recommended_by_parent_id
+      recommended_by_crm_parent_id
     )
     VALUES (
       ${title},
@@ -65,7 +69,7 @@ export async function POST(
       ${videoUrl},
       false,
       'parent',
-      ${auth.parentId}
+      ${viewer.crmParentId}
     )
     RETURNING
       id,
@@ -75,7 +79,7 @@ export async function POST(
       category,
       published,
       source,
-      recommended_by_parent_id,
+      recommended_by_crm_parent_id,
       created_at
   `) as unknown as VideoRow[];
 

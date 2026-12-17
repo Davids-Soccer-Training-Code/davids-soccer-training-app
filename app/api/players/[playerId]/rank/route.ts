@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 import { getPlayerRank } from "@/lib/getPlayerRank";
 
 export async function GET(
@@ -7,9 +7,10 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
-  const rank = await getPlayerRank(playerId);
+  const rank = await getPlayerRank(crmPlayerId);
   return Response.json({ rank });
 }

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import { del, put } from "@vercel/blob";
 
 import { sql } from "@/db";
-import { authOptions } from "@/lib/auth";
+import { getViewerFromRequest } from "@/lib/viewer";
+import { listPlayersForParent } from "@/lib/playerIdentity";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 import { normalizePhoneForStorage } from "@/lib/phone";
 import {
   normalizeComparableName,
@@ -25,15 +26,9 @@ type CreateSignedDocumentBody = {
 };
 
 type ParentRow = {
-  id: string;
+  id: number;
   name: string | null;
   phone: string | null;
-};
-
-type PlayerRow = {
-  id: string;
-  name: string;
-  birthdate: string | null;
 };
 
 function cleanText(input: unknown) {
@@ -71,8 +66,10 @@ function toFileToken(value: string) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    const parentId = session?.user?.id ?? null;
+    // The waiver also works signed out; a parent login just prefills it. Staff
+    // are not parents, so they sign as a visitor.
+    const viewer = await getViewerFromRequest(request);
+    const parentId = viewer?.kind === "parent" ? viewer.crmParentId : null;
     const body = (await request.json().catch(() => null)) as CreateSignedDocumentBody | null;
 
     if (!body) {
@@ -87,7 +84,7 @@ export async function POST(request: NextRequest) {
     }
 
     const requestedPlayerId = cleanNullable(body.playerId);
-    let playerId: string | null = null;
+    let crmPlayerId: number | null = null;
     let playerName = cleanText(body.playerName);
     let playerBirthdate = parseDateInput(cleanNullable(body.playerBirthdate));
 
@@ -100,7 +97,7 @@ export async function POST(request: NextRequest) {
     if (parentId) {
       const parentRows = (await sql`
         SELECT id, name, phone
-        FROM parents
+        FROM crm_parents
         WHERE id = ${parentId}
         LIMIT 1
       `) as unknown as ParentRow[];
@@ -126,20 +123,18 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const playerRows = (await sql`
-        SELECT id, name, birthdate::text AS birthdate
-        FROM players
-        WHERE id = ${requestedPlayerId}
-          AND parent_id = ${parentId}
-        LIMIT 1
-      `) as unknown as PlayerRow[];
-
-      const player = playerRows[0];
+      const requestedCrmPlayerId = parseCrmPlayerId(requestedPlayerId);
+      const player =
+        requestedCrmPlayerId === null
+          ? undefined
+          : (await listPlayersForParent(parentId)).find(
+              (p) => p.id === requestedCrmPlayerId,
+            );
       if (!player) {
         return NextResponse.json({ error: "Player profile not found." }, { status: 404 });
       }
 
-      playerId = player.id;
+      crmPlayerId = player.id;
       playerName = player.name;
       playerBirthdate = player.birthdate;
     }
@@ -222,8 +217,8 @@ export async function POST(request: NextRequest) {
         document_key,
         document_title,
         document_url,
-        parent_id,
-        player_id,
+        crm_parent_id,
+        crm_player_id,
         player_name,
         player_birthdate,
         parent_guardian_name,
@@ -241,7 +236,7 @@ export async function POST(request: NextRequest) {
         ${PRIVATE_TRAINING_WAIVER_DOCUMENT.title},
         ${PRIVATE_TRAINING_WAIVER_DOCUMENT.url},
         ${parentId},
-        ${playerId},
+        ${crmPlayerId},
         ${playerName},
         ${playerBirthdate}::date,
         ${parentName},

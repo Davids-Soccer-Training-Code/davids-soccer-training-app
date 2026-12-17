@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -9,13 +9,14 @@ export async function DELETE(
   ctx: { params: Promise<{ playerId: string; requestId: string }> }
 ) {
   const { playerId, requestId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const rows = (await sql`
     DELETE FROM player_call_requests
     WHERE id = ${requestId}
-      AND player_id = ${playerId}
+      AND crm_player_id = ${crmPlayerId}
       AND status = 'pending'
     RETURNING id
   `) as unknown as Array<{ id: string }>;

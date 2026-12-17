@@ -3,7 +3,7 @@ import { put } from "@vercel/blob";
 import { sql } from "@/db";
 import { sendNewContentSubmissionEmail } from "@/lib/email";
 import { sendSmsViaTwilio } from "@/lib/twilio";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 // Configure route to accept large file uploads
 export const maxDuration = 60; // Allow up to 60 seconds for upload
@@ -25,8 +25,9 @@ export async function POST(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   // Get current month (first day) for limit tracking
   const now = new Date();
@@ -36,7 +37,7 @@ export async function POST(
   const limitCheck = (await sql`
     SELECT COUNT(*) as count
     FROM player_video_uploads
-    WHERE player_id = ${playerId} AND upload_month = ${uploadMonth}::date
+    WHERE crm_player_id = ${crmPlayerId} AND upload_month = ${uploadMonth}::date
   `) as unknown as Array<{ count: string }>;
 
   const currentCount = parseInt(limitCheck[0].count, 10);
@@ -81,20 +82,20 @@ export async function POST(
   }
 
   // Upload to Vercel Blob
-  const key = `player-uploads/${playerId}/${crypto.randomUUID()}-${file.name}`;
+  const key = `player-uploads/${crmPlayerId}/${crypto.randomUUID()}-${file.name}`;
   const blob = await put(key, file, { access: "public" });
 
   // Create database record
   const rows = (await sql`
     INSERT INTO player_video_uploads (
-      player_id,
+      crm_player_id,
       video_url,
       description,
       status,
       upload_month
     )
     VALUES (
-      ${playerId},
+      ${crmPlayerId},
       ${blob.url},
       ${description?.trim() || null},
       'pending',
@@ -102,7 +103,7 @@ export async function POST(
     )
     RETURNING
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       video_url,
       description,
       status,
@@ -129,9 +130,10 @@ export async function POST(
   Promise.resolve().then(async () => {
     try {
       const playerRows = (await sql`
-        SELECT name, birthdate, primary_position
-        FROM players
-        WHERE id = ${playerId}
+        SELECT pl.name, coalesce(pl.birthday, d.birthdate)::text AS birthdate, d.position AS primary_position
+        FROM crm_players pl
+        LEFT JOIN player_details d ON d.crm_player_id = pl.id
+        WHERE pl.id = ${crmPlayerId}
         LIMIT 1
       `) as unknown as Array<{
         name: string;
@@ -175,11 +177,11 @@ export async function POST(
             dateStyle: "medium",
             timeStyle: "short",
           }),
-          adminReviewUrl: `${baseUrl}/admin/player/${playerId}#content-submissions`,
+          adminReviewUrl: `${baseUrl}/admin/player/${crmPlayerId}#content-submissions`,
           description: upload.description,
         });
         await sendSmsViaTwilio(
-          `📹 ${player.name} uploaded a clip for review. Check: ${baseUrl}/admin/player/${playerId}#content-submissions`,
+          `📹 ${player.name} uploaded a clip for review. Check: ${baseUrl}/admin/player/${crmPlayerId}#content-submissions`,
           { to: "+17206122979" }
         ).catch(() => {});
       }

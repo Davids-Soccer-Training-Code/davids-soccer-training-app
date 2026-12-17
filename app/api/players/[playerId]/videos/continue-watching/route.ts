@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -10,8 +10,9 @@ export async function GET(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   try {
     // Get videos that are started but not completed, ordered by last watched
@@ -26,7 +27,7 @@ export async function GET(
         ve.rating_stars
       FROM videos v
       INNER JOIN video_engagement ve ON v.id = ve.video_id
-      WHERE ve.player_id = ${playerId}
+      WHERE ve.crm_player_id = ${crmPlayerId}
         AND ve.watched = true
         AND ve.completed = false
         AND v.published = true

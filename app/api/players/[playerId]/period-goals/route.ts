@@ -1,20 +1,21 @@
 import { NextRequest } from "next/server";
 
 import { sql } from "@/db";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 export async function GET(
   req: NextRequest,
   ctx: { params: Promise<{ playerId: string }> },
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const goalRows = (await sql`
     SELECT
       id,
-      player_id,
+      crm_player_id::text AS player_id,
       title,
       description,
       start_date::text AS start_date,
@@ -22,7 +23,7 @@ export async function GET(
       created_at,
       updated_at
     FROM player_period_goals
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY start_date DESC
   `) as unknown as Array<{
     id: string;
@@ -47,7 +48,7 @@ export async function GET(
       s.sort_order
     FROM player_goal_steps s
     JOIN player_period_goals g ON g.id = s.period_goal_id
-    WHERE g.player_id = ${playerId}
+    WHERE g.crm_player_id = ${crmPlayerId}
     ORDER BY s.sort_order ASC, s.created_at ASC
   `) as unknown as Array<{
     id: string;

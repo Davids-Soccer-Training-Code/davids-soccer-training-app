@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { sql } from "@/db";
 import { streamOpenAIResponse } from "@/lib/openai-chat";
 import { preparePlayerContext } from "@/lib/chat-context";
-import { assertOwnsPlayer } from "@/lib/assertOwnsPlayer";
+import { assertPlayerAccess } from "@/lib/playerAccess";
 
 type ConversationRow = {
   id: string;
@@ -13,12 +13,12 @@ type ConversationRow = {
 };
 
 async function getOrCreateConversation(
-  playerId: string
+  crmPlayerId: number
 ): Promise<ConversationRow> {
   let rows = (await sql`
-    SELECT id, player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
+    SELECT id, crm_player_id::text AS player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
     FROM player_conversations
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     LIMIT 1
   `) as unknown as ConversationRow[];
 
@@ -26,9 +26,10 @@ async function getOrCreateConversation(
 
   // Create new conversation
   rows = (await sql`
-    INSERT INTO player_conversations (player_id)
-    VALUES (${playerId})
-    RETURNING id, player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
+    INSERT INTO player_conversations (crm_player_id)
+    VALUES (${crmPlayerId})
+    ON CONFLICT (crm_player_id) DO UPDATE SET crm_player_id = EXCLUDED.crm_player_id
+    RETURNING id, crm_player_id::text AS player_id, last_response_id, last_message_at::text as last_message_at, created_at::text as created_at
   `) as unknown as ConversationRow[];
 
   return rows[0];
@@ -75,8 +76,9 @@ export async function POST(
   ctx: { params: Promise<{ playerId: string }> }
 ) {
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId);
   if (!auth.ok) return auth.res;
+  const { crmPlayerId } = auth;
 
   const body = (await req.json().catch(() => null)) as {
     message?: string;
@@ -89,11 +91,11 @@ export async function POST(
   }
 
   // Get or create conversation
-  const conversation = await getOrCreateConversation(playerId);
+  const conversation = await getOrCreateConversation(crmPlayerId);
 
   // ALWAYS fetch fresh player context for every message
   // This ensures the AI always has the latest test scores, goals, sessions, etc.
-  const contextData = await preparePlayerContext(playerId);
+  const contextData = await preparePlayerContext(crmPlayerId);
 
   // Save context snapshot for record keeping
   await saveContextSnapshot(conversation.id, contextData);
@@ -121,6 +123,6 @@ export async function POST(
     contextData: contextData,
     lastResponseId: conversation.last_response_id,
     nextSequence: nextSeq + 1,
-    playerId,
+    playerId: String(crmPlayerId),
   });
 }
