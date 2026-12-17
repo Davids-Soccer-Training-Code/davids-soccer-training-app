@@ -16,6 +16,7 @@ function toResponse(p: PlayerIdentity) {
     birthdate: p.birthdate,
     birth_year: p.birthdate ? Number(p.birthdate.slice(0, 4)) : null,
     team_level: p.team,
+    gender: p.gender,
     primary_position: p.position,
     secondary_position: p.secondaryPosition,
     dominant_foot: p.dominantFoot,
@@ -56,6 +57,7 @@ export async function PATCH(
   const body = (await req.json().catch(() => null)) as Partial<{
     name: string;
     team_level: string | null;
+    gender: string | null;
     birthdate: string | null;
     position: string | null;
     secondary_position: string | null;
@@ -102,13 +104,18 @@ export async function PATCH(
   const photoUrl = parseOptionalText(body.photo_url);
   const shirtSize = parseOptionalText(body.shirt_size);
   const location = parseOptionalText(body.location);
+  const gender = parseOptionalText(body.gender);
+  if (gender && gender !== "male" && gender !== "female") {
+    return new Response("gender must be male or female", { status: 400 });
+  }
 
   // A field that is absent keeps its stored value; null or "" clears it.
-  if (name !== undefined || team !== undefined || hasBirthdate) {
+  if (name !== undefined || team !== undefined || gender !== undefined || hasBirthdate) {
     await sql`
       UPDATE crm_players SET
         name = CASE WHEN ${name !== undefined} THEN ${name ?? ""} ELSE name END,
         team = CASE WHEN ${team !== undefined} THEN ${team ?? null} ELSE team END,
+        gender = CASE WHEN ${gender !== undefined} THEN ${gender ?? null} ELSE gender END,
         birthday = CASE WHEN ${hasBirthdate} THEN ${birthdate}::date ELSE birthday END,
         age = CASE WHEN ${hasBirthdate && age !== null} THEN ${age}::int ELSE age END,
         updated_at = now()

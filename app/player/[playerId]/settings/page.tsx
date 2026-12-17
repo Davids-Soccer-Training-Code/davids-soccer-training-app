@@ -33,6 +33,7 @@ export default async function PlayerSettingsPage(props: {
           id: String(player.id),
           name: player.name,
           team: player.team,
+          gender: player.gender,
           birthdate: player.birthdate,
           position: player.position,
           secondary_position: player.secondaryPosition,

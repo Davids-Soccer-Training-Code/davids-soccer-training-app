@@ -7,6 +7,7 @@ type Player = {
   id: string;
   name: string;
   team: string | null;
+  gender: string | null;
   birthdate: string | null;
   position: string | null;
   secondary_position: string | null;
@@ -84,6 +85,7 @@ export function PlayerEditor(props: { player: Player }) {
     return (
       a.name !== b.name ||
       a.team !== b.team ||
+      a.gender !== b.gender ||
       a.birthdate !== b.birthdate ||
       a.position !== b.position ||
       a.secondary_position !== b.secondary_position ||
@@ -244,6 +246,22 @@ export function PlayerEditor(props: { player: Player }) {
           }}
           placeholder="e.g. Rush SC 11B"
         />
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-gray-700">Gender</span>
+          <select
+            value={draft.gender ?? ""}
+            onChange={(e) => {
+              setSuccess(null);
+              setError(null);
+              setDraft((p) => ({ ...p, gender: e.target.value || null }));
+            }}
+            className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
+          >
+            <option value="">Choose…</option>
+            <option value="male">Boy</option>
+            <option value="female">Girl</option>
+          </select>
+        </label>
         <Field
           label="Birthday"
           value={draft.birthdate ?? ""}
@@ -356,6 +374,7 @@ export function PlayerEditor(props: { player: Player }) {
                   body: JSON.stringify({
                     name: draft.name,
                     team_level: draft.team,
+                    gender: draft.gender,
                     birthdate: draft.birthdate,
                     position: draft.position,
                     secondary_position: draft.secondary_position,
