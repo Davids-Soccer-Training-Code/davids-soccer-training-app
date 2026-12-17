@@ -11,7 +11,7 @@ import {
   ClipboardList,
   Video,
   Settings,
-  ExternalLink,
+  GraduationCap,
   Menu,
   X,
 } from "lucide-react";
@@ -36,7 +36,15 @@ interface PlayerSidebarProps {
   program?: { name: string; total: number } | null;
 }
 
-const ONLINE_URL = "https://online.davidssoccertraining.com/";
+const ONLINE_PATH = "/online";
+
+function onlineClass(active: boolean) {
+  return `flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 ${
+    active
+      ? "border-emerald-600 bg-emerald-600 text-white"
+      : "border-emerald-500 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+  }`;
+}
 
 function isItemActive(pathname: string, base: string, path: string) {
   const href = `${base}${path}`;
@@ -129,15 +137,14 @@ export function PlayerSidebar({ playerId, mobile, program }: PlayerSidebarProps)
                 </Link>
               );
             })}
-            <a
-              href={ONLINE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-100"
+            <Link
+              href={`${base}${ONLINE_PATH}`}
+              className={`mt-2 ${onlineClass(isItemActive(pathname, base, ONLINE_PATH))}`}
+              aria-current={isItemActive(pathname, base, ONLINE_PATH) ? "page" : undefined}
             >
-              <ExternalLink className="h-4 w-4 shrink-0 text-emerald-500" />
+              <GraduationCap className="h-4 w-4 shrink-0" />
               DST Online
-            </a>
+            </Link>
           </nav>
         </div>
       </>
@@ -167,15 +174,14 @@ export function PlayerSidebar({ playerId, mobile, program }: PlayerSidebarProps)
           </Link>
         );
       })}
-      <a
-        href={ONLINE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-white px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:border-emerald-200 hover:bg-emerald-50"
+      <Link
+        href={`${base}${ONLINE_PATH}`}
+        className={`mt-2 ${onlineClass(isItemActive(pathname, base, ONLINE_PATH))}`}
+        aria-current={isItemActive(pathname, base, ONLINE_PATH) ? "page" : undefined}
       >
-        <ExternalLink className="h-4 w-4 shrink-0 text-emerald-500" />
+        <GraduationCap className="h-4 w-4 shrink-0" />
         DST Online
-      </a>
+      </Link>
       {program && (
         <div className="mt-3 border-t border-emerald-100 px-2 pt-3">
           <div className="text-xs font-semibold text-gray-700">{program.name}</div>

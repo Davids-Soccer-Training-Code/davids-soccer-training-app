@@ -297,14 +297,29 @@ export default async function PlayerDashboardPage(props: {
 
           <section className="card online-card">
             <SectionHead title="DST Online" sub="Your at-home development course" />
-            <a
-              className="btn ghost"
-              href="https://online.davidssoccertraining.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open course <Icon name="ArrowUpRight" size={14} />
-            </a>
+            {snap.dst.status === "ok" && snap.dst.state.link ? (
+              <>
+                <p className="subtle" style={{ marginBottom: 9 }}>
+                  Lesson {snap.dst.state.lessons.length} of {snap.dst.state.course.totalLessons}
+                  {snap.dst.state.nextLesson
+                    ? ` · Next: ${snap.dst.state.nextLesson.title}`
+                    : " · All lessons done"}
+                </p>
+                <Link className="btn ghost" href={`${base}/online`}>
+                  Open DST Online <Icon name="ArrowUpRight" size={14} />
+                </Link>
+              </>
+            ) : snap.dst.status === "ok" ? (
+              <Link className="btn ghost" href={`${base}/online`}>
+                Get your DST Online code <Icon name="ArrowUpRight" size={14} />
+              </Link>
+            ) : snap.dst.status === "unreachable" ? (
+              <p className="subtle">Couldn&apos;t reach DST Online right now.</p>
+            ) : (
+              <Link className="btn ghost" href={`${base}/online`}>
+                Open course <Icon name="ArrowUpRight" size={14} />
+              </Link>
+            )}
           </section>
         </div>
       </div>

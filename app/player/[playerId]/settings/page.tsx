@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Settings } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
@@ -72,15 +73,10 @@ export default async function PlayerSettingsPage(props: {
         ) : null}
         <div className="row spread" style={{ padding: "12px 0" }}>
           <span>DST Online</span>
-          <a
-            className="btn"
-            href="https://online.davidssoccertraining.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon name="ExternalLink" />
+          <Link className="btn" href={`/player/${playerId}/online`}>
+            <Icon name="GraduationCap" />
             Open DST Online
-          </a>
+          </Link>
         </div>
       </div>
 

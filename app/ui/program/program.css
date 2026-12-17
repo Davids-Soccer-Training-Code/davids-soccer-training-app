@@ -337,3 +337,9 @@ html.dark .dst .btn.danger{color:#f2a79c;border-color:#5a2a24}
 html.dark .dst .btn.danger:hover{background:#2a1513}
 html.dark .dst .avatar{border-color:#1d3a2e}
 .dst .seg button:disabled{cursor:not-allowed;opacity:.6}
+.dst .dst-code-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 16px}
+.dst .dst-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:26px;font-weight:700;letter-spacing:.08em;padding:10px 16px;border-radius:10px;border:1px dashed #69aa89;background:#f3fcf5;color:#145e42;user-select:all}
+.dst .dst-steps{margin:0 0 16px;padding-left:20px;display:grid;gap:14px;font-size:13px}
+.dst .dst-links{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.dst .btn:disabled{opacity:.6;cursor:default}
+html.dark .dst .dst-code{background:#10241c;border-color:#1d5a42;color:#7fe0b8}
