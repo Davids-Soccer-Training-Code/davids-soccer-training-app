@@ -8,23 +8,38 @@ import { Icon } from "@/app/ui/program/Icon";
 
 type Mode = "upload" | "link" | null;
 
+const VIDEO_TYPES: Record<string, string> = {
+  mp4: "video/mp4", mov: "video/quicktime", m4v: "video/x-m4v",
+  webm: "video/webm", mkv: "video/x-matroska", avi: "video/x-msvideo",
+};
+
+function extType(name: string): string | null {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  return VIDEO_TYPES[ext] ?? null;
+}
+
 async function readDuration(file: File): Promise<number | null> {
   const url = URL.createObjectURL(file);
+  const v = document.createElement("video");
   try {
-    const v = document.createElement("video");
     v.preload = "metadata";
-    v.src = url;
-    await new Promise<void>((resolve, reject) => {
-      v.onloadedmetadata = () => resolve();
-      v.onerror = () => reject(new Error("unreadable"));
+    const loaded = new Promise<number | null>((resolve) => {
+      v.onloadedmetadata = () => resolve(Number.isFinite(v.duration) && v.duration >= 0 ? Math.round(v.duration) : null);
+      v.onerror = () => resolve(null);
     });
-    return Number.isFinite(v.duration) ? Math.round(v.duration) : null;
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000));
+    v.src = url;
+    return await Promise.race([loaded, timeout]);
   } catch {
     return null;
   } finally {
+    v.removeAttribute("src");
+    v.load();
     URL.revokeObjectURL(url);
   }
 }
+
+type Uploaded = { url: string; fileName: string; sizeBytes: number; durationSeconds: number | null };
 
 export function FilmUploader({ playerId, remaining }: { playerId: string; remaining: number }) {
   const router = useRouter();
@@ -36,6 +51,7 @@ export function FilmUploader({ playerId, remaining }: { playerId: string; remain
   const [notes, setNotes] = useState("");
   const [link, setLink] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const [uploaded, setUploaded] = useState<Uploaded | null>(null);
   const busyRef = useRef(false);
   busyRef.current = busy;
 
@@ -47,15 +63,15 @@ export function FilmUploader({ playerId, remaining }: { playerId: string; remain
     setNotes("");
     setLink("");
     setPct(0);
+    setUploaded(null);
   }
+  const closeRef = useRef(close);
+  closeRef.current = close;
 
   useEffect(() => {
     if (!mode) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busyRef.current) {
-        setMode(null);
-        setError(null);
-      }
+      if (e.key === "Escape") closeRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -83,25 +99,39 @@ export function FilmUploader({ playerId, remaining }: { playerId: string; remain
     setPct(0);
     try {
       if (mode === "upload") {
-        const file = fileRef.current?.files?.[0];
-        if (!file) throw new Error("Choose a video file.");
-        if (!file.type.startsWith("video/")) throw new Error("That file is not a video.");
-        const durationSeconds = await readDuration(file);
-        const safeName = file.name.replace(/[^\w.-]/g, "-");
-        const blob = await upload(`film/${playerId}/${safeName}`, file, {
-          access: "public",
-          handleUploadUrl: `/api/players/${playerId}/film/upload`,
-          multipart: true,
-          onUploadProgress: ({ percentage }) => setPct(percentage),
-        });
-        await post({
-          title: cleanTitle, notes, source: "upload", videoUrl: blob.url,
-          fileName: file.name, sizeBytes: file.size, durationSeconds,
-        });
+        let up = uploaded;
+        if (!up) {
+          const file = fileRef.current?.files?.[0];
+          if (!file) throw new Error("Choose a video file.");
+          const type = file.type.startsWith("video/") ? file.type : file.type === "" ? extType(file.name) : null;
+          if (!type) throw new Error("Please choose a video file (MP4 or MOV works best).");
+          const durationSeconds = await readDuration(file);
+          const safeName = file.name.replace(/[^\w.-]/g, "-");
+          const blob = await upload(`film/${playerId}/${safeName}`, file, {
+            access: "public",
+            contentType: type,
+            handleUploadUrl: `/api/players/${playerId}/film/upload`,
+            multipart: true,
+            onUploadProgress: ({ percentage }) => setPct(percentage),
+          });
+          up = { url: blob.url, fileName: file.name, sizeBytes: file.size, durationSeconds };
+          setUploaded(up);
+        }
+        try {
+          await post({
+            title: cleanTitle, notes, source: "upload", videoUrl: up.url,
+            fileName: up.fileName, sizeBytes: up.sizeBytes, durationSeconds: up.durationSeconds,
+          });
+        } catch (err) {
+          throw new Error(
+            `Your video uploaded but didn't save. Try again — it won't re-upload. (${err instanceof Error ? err.message : "error"})`,
+          );
+        }
       } else {
         await post({ title: cleanTitle, notes, source: "link", videoUrl: link.trim() });
       }
       setBusy(false);
+      setUploaded(null);
       setMode(null);
       setTitle("");
       setNotes("");
@@ -146,7 +176,7 @@ export function FilmUploader({ playerId, remaining }: { playerId: string; remain
             {mode === "upload" ? (
               <>
                 <label htmlFor="film-file">Video file</label>
-                <input id="film-file" ref={fileRef} type="file" accept="video/*" disabled={busy} required />
+                <input id="film-file" ref={fileRef} type="file" accept="video/*" disabled={busy} required onChange={() => setUploaded(null)} />
               </>
             ) : (
               <>

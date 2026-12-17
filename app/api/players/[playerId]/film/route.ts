@@ -53,14 +53,20 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ playerId: 
     return NextResponse.json({ error: "The video URL must start with https://" }, { status: 400 });
   }
   if (source === "upload") {
-    if (!url.hostname.endsWith(BLOB_HOST_SUFFIX) || !url.pathname.includes(`/film/${access.crmPlayerId}/`)) {
+    if (!url.hostname.endsWith(BLOB_HOST_SUFFIX) || !url.pathname.startsWith(`/film/${access.crmPlayerId}/`)) {
       return NextResponse.json({ error: "Invalid uploaded video." }, { status: 400 });
     }
   }
 
+  if (source === "upload") {
+    url.search = "";
+    url.hash = "";
+  }
+
   const quota = await getFilmQuota(access.player);
-  if (quota.allowance === 0 || quota.used >= quota.allowance) {
-    return NextResponse.json({ error: "No film reviews left on this package" }, { status: 403 });
+  const quotaMsg = { error: "No film reviews left on this package" };
+  if (quota.allowance === 0 || quota.used >= quota.allowance || quota.packageId === null) {
+    return NextResponse.json(quotaMsg, { status: 403 });
   }
 
   const isUpload = source === "upload";
@@ -68,13 +74,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ playerId: 
   const sizeBytes = isUpload ? optInt(body.sizeBytes, Number.MAX_SAFE_INTEGER) : null;
   const durationSeconds = isUpload ? optInt(body.durationSeconds, 2_147_483_647) : null;
 
+  // One guarded statement so two simultaneous submissions cannot both pass the quota.
   const rows = (await sql`
     INSERT INTO player_film_submissions
       (crm_player_id, crm_package_id, title, notes, source, video_url, file_name, size_bytes, duration_seconds)
-    VALUES
-      (${access.crmPlayerId}, ${quota.packageId}, ${title}, ${notes}, ${source}, ${url.toString()},
-       ${fileName}, ${sizeBytes}, ${durationSeconds})
+    SELECT ${access.crmPlayerId}, ${quota.packageId}, ${title}, ${notes}, ${source}, ${url.toString()},
+       ${fileName}, ${sizeBytes}, ${durationSeconds}
+    WHERE (SELECT count(*) FROM player_film_submissions
+           WHERE crm_player_id = ${access.crmPlayerId} AND crm_package_id = ${quota.packageId}) < ${quota.allowance}
     RETURNING id
   `) as unknown as Array<{ id: string }>;
+  if (rows.length === 0) return NextResponse.json(quotaMsg, { status: 403 });
   return NextResponse.json({ id: rows[0].id }, { status: 201 });
 }

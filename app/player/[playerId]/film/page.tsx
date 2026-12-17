@@ -17,6 +17,12 @@ function isBlobUrl(raw: string | null): raw is string {
   }
 }
 
+function downloadHref(raw: string): string {
+  const u = new URL(raw);
+  u.searchParams.set("download", "1");
+  return u.toString();
+}
+
 function isHttpsUrl(raw: string): boolean {
   try {
     return new URL(raw).protocol === "https:";
@@ -75,7 +81,7 @@ function FilmCard({ f, coach }: { f: FilmRow; coach: string }) {
                   style={{ width: "100%", marginTop: 10, borderRadius: 8, background: "#000" }}
                 />
               </details>
-              <a className="btn small" href={`${f.videoUrl}?download=1`}>
+              <a className="btn small" href={downloadHref(f.videoUrl)}>
                 <Icon name="Download" size={13} /> Download
               </a>
             </>
