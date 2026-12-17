@@ -41,7 +41,7 @@ export type CoachPlayer = {
   hasPhoto: boolean;
   name: string;
   // The player's own details, already resolved best-source-first by the page
-  // query: the app account, then the app-side details table, then the CRM.
+  // query (all from the CRM's crm_players).
   age: number | null;
   // Only an app account carries a real birthday. When it's set, it beats any
   // hand-typed age — that number goes stale every year.
@@ -51,10 +51,7 @@ export type CoachPlayer = {
   // Shown beside the primary position; app accounts only, and not editable
   // here — the profile page owns it.
   secondaryPosition: string | null;
-  coachNotes: string | null;
-  // The CRM's intake note. Read-only: it's what the family said when they
-  // signed up, not something a coach should overwrite from the roster.
-  crmNotes: string | null;
+  notes: string | null;
   // An upcoming session has nobody attached to it in the CRM, and this player
   // was matched to it only by being in the family that booked.
   unconfirmed: boolean;
@@ -320,23 +317,6 @@ function DetailChips({
 }
 
 /**
- * The CRM's intake note — what the family said when they signed up. Stays on
- * the card while the coach note is being edited, because it's usually the
- * context they're writing against.
- */
-function CrmNote({ note }: { note: string | null }) {
-  if (!note) return null;
-  return (
-    <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-        From the CRM
-      </div>
-      <p className="mt-0.5 whitespace-pre-wrap text-xs text-gray-500">{note}</p>
-    </div>
-  );
-}
-
-/**
  * The coach's own note. A separate box from the CRM's, rather than one field
  * that overwrites it — they're two different things.
  */
@@ -345,7 +325,7 @@ function CoachNote({ note }: { note: string | null }) {
   return (
     <div className="mt-2 rounded-xl border border-emerald-100 bg-emerald-50/50 px-3 py-2">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-        Coach notes
+        Notes
       </div>
       <p className="mt-0.5 whitespace-pre-wrap text-xs text-gray-700">{note}</p>
     </div>
@@ -425,7 +405,7 @@ function DetailsForm({
       </div>
 
       <div className="mt-3">
-        <label className={label}>Coach notes</label>
+        <label className={label}>Notes</label>
         <textarea
           rows={3}
           className={`${input} mt-1 resize-y`}
@@ -470,7 +450,7 @@ function PlayerCard({ p, focused }: { p: CoachPlayer; focused: boolean }) {
     team: p.team,
     position: p.position,
     secondaryPosition: p.secondaryPosition,
-    notes: p.coachNotes,
+    notes: p.notes,
   });
   const [draft, setDraft] = useState<PlayerDetails>(details);
   const [editing, setEditing] = useState(false);
@@ -673,8 +653,6 @@ function PlayerCard({ p, focused }: { p: CoachPlayer; focused: boolean }) {
           </a>
         )}
       </div>
-
-      <CrmNote note={p.crmNotes} />
 
       {editing ? (
         <>

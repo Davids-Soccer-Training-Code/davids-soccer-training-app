@@ -12,8 +12,6 @@ export type PlayerContextData = {
     dominantFoot: string | null;
     shirtSize: string | null;
     location: string | null;
-    strengths: string | null;
-    focusAreas: string | null;
     developmentNotes: string | null;
   };
   latestMetrics: {
@@ -91,8 +89,6 @@ export async function preparePlayerContext(crmPlayerId: number): Promise<PlayerC
       dominantFoot: player.dominantFoot,
       shirtSize: player.shirtSize,
       location: player.location,
-      strengths: player.strengths,
-      focusAreas: player.focusAreas,
       developmentNotes: player.notes,
     },
     latestMetrics,
@@ -130,10 +126,6 @@ PLAYER PROFILE:
 - Dominant Foot: ${contextData.player.dominantFoot || "Not specified"}
 - Shirt Size: ${contextData.player.shirtSize || "Not specified"}
 - Location: ${contextData.player.location || "Not specified"}
-
-STRENGTHS: ${contextData.player.strengths || "Not yet documented"}
-
-FOCUS AREAS: ${contextData.player.focusAreas || "Not yet documented"}
 
 LONG-TERM DEVELOPMENT NOTES: ${contextData.player.developmentNotes || "Not yet documented"}
 

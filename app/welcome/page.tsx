@@ -14,8 +14,7 @@ export const dynamic = "force-dynamic";
 type PlayerRow = {
   id: number;
   name: string;
-  crm_birthday: string | null;
-  birthdate: string | null;
+  birthday: string | null;
   position: string | null;
   secondary_position: string | null;
   dominant_foot: string | null;
@@ -57,8 +56,8 @@ export default async function WelcomePage() {
   const rows =
     live.kind === "parent"
       ? ((await sql`
-          SELECT c.id, c.name, c.birthday::text AS crm_birthday,
-                 d.birthdate::text AS birthdate, d.position, d.secondary_position,
+          SELECT c.id, c.name, c.birthday::text AS birthday,
+                 d.position, d.secondary_position,
                  d.dominant_foot, d.shirt_size, d.location, d.photo_url
           FROM crm_players c
           LEFT JOIN player_details d ON d.crm_player_id = c.id
@@ -70,8 +69,7 @@ export default async function WelcomePage() {
   const players: WelcomePlayer[] = rows.map((r) => ({
     id: Number(r.id),
     name: r.name,
-    crmBirthday: r.crm_birthday,
-    birthdate: r.birthdate,
+    birthdate: r.birthday,
     position: r.position,
     secondaryPosition: r.secondary_position,
     dominantFoot: r.dominant_foot,

@@ -8,14 +8,6 @@ export function parseCrmPlayerId(param: string | null | undefined): number | nul
   return id <= MAX_INT4 ? id : null;
 }
 
-// The CRM owns the birthday; the app's own copy only fills a CRM blank.
-export function effectiveBirthdate(
-  crmBirthday: string | null,
-  detailsBirthdate: string | null,
-): string | null {
-  return crmBirthday ?? detailsBirthdate ?? null;
-}
-
 export type PlayerViewer = { kind: "parent"; crmParentId: number } | { kind: "staff" };
 
 export function canViewPlayer(

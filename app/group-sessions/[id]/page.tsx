@@ -37,7 +37,6 @@ type PlayerRow = {
   age: number | null;
   dominant_foot: string | null;
   team_level: string | null;
-  focus_areas: string | null;
   long_term_development_notes: string | null;
   in_privates: boolean;
 };
@@ -112,7 +111,6 @@ export default async function GroupSessionDetailPage({ params }: PageProps) {
       age: player.age,
       dominant_foot: player.dominantFoot,
       team_level: player.team,
-      focus_areas: player.focusAreas,
       long_term_development_notes: player.notes,
       in_privates: player.inPrivates,
     }));

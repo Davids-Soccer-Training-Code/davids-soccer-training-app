@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { canViewPlayer, effectiveBirthdate, parseCrmPlayerId } from "./playerIdentityRules";
+import { canViewPlayer, parseCrmPlayerId } from "./playerIdentityRules";
 
 test("parseCrmPlayerId accepts positive int4 strings only", () => {
   assert.equal(parseCrmPlayerId("50"), 50);
@@ -12,12 +12,6 @@ test("parseCrmPlayerId accepts positive int4 strings only", () => {
   ]) {
     assert.equal(parseCrmPlayerId(bad as string | null | undefined), null, String(bad));
   }
-});
-
-test("effectiveBirthdate prefers the CRM birthday", () => {
-  assert.equal(effectiveBirthdate("2014-03-02", "2015-01-01"), "2014-03-02");
-  assert.equal(effectiveBirthdate(null, "2015-01-01"), "2015-01-01");
-  assert.equal(effectiveBirthdate(null, null), null);
 });
 
 test("canViewPlayer: staff see everyone", () => {

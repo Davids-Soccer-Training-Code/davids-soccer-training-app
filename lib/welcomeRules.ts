@@ -65,10 +65,10 @@ export function cleanWelcomePlayer(
 
   const location = text(r.location);
   if (!location) {
-    return { ok: false, error: "Add a location for each player. The general area is enough." };
+    return { ok: false, error: "Add a city for each player." };
   }
   if (location.length > MAX_LOCATION_LENGTH) {
-    return { ok: false, error: `Location can be up to ${MAX_LOCATION_LENGTH} characters.` };
+    return { ok: false, error: `City can be up to ${MAX_LOCATION_LENGTH} characters.` };
   }
 
   const birth = text(r.birthdate);

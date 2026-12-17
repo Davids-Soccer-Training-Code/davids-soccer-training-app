@@ -178,7 +178,6 @@ export default async function PlayerDashboardPage(props: {
   const lastSession = sessionStats.lastSessionDate;
 
   const missingFields = [
-    player.team,
     player.dominantFoot,
     player.shirtSize,
     player.location,

@@ -71,13 +71,12 @@ export async function GET(req: NextRequest) {
     try {
       const birthdays = (await sql`
         SELECT pl.id::text AS id, btrim(pl.name) AS name,
-               coalesce(pl.birthday, d.birthdate)::text AS birthdate
+               pl.birthday::text AS birthdate
         FROM crm_players pl
         JOIN crm_parents pa ON pa.id = pl.parent_id AND pa.app_enabled = true
-        LEFT JOIN player_details d ON d.crm_player_id = pl.id
-        WHERE coalesce(pl.birthday, d.birthdate) IS NOT NULL
-          AND EXTRACT(MONTH FROM coalesce(pl.birthday, d.birthdate)) = ${month}
-          AND EXTRACT(DAY FROM coalesce(pl.birthday, d.birthdate)) = ${day}
+        WHERE pl.birthday IS NOT NULL
+          AND EXTRACT(MONTH FROM pl.birthday) = ${month}
+          AND EXTRACT(DAY FROM pl.birthday) = ${day}
         ORDER BY lower(btrim(pl.name)) ASC, pl.id ASC
       `) as unknown as BirthdayPlayer[];
 

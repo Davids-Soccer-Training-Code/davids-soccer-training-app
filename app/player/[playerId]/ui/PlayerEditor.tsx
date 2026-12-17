@@ -6,15 +6,12 @@ import { calculatePlayerBirthMeta } from "@/lib/playerAge";
 type Player = {
   id: string;
   name: string;
-  team: string | null; // CRM-owned, read-only
-  crmBirthday: string | null; // CRM-owned; the birthday is editable only when this is empty
+  team: string | null;
   birthdate: string | null;
   position: string | null;
   secondary_position: string | null;
   dominant_foot: string | null;
   photo_url: string | null;
-  strengths: string | null;
-  focus_areas: string | null;
   shirt_size: string | null;
   location: string | null;
 };
@@ -72,50 +69,6 @@ function Field({
   );
 }
 
-function TextArea({
-  label,
-  value,
-  onChange,
-  placeholder,
-  helperText,
-  requiredMissing = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  helperText?: string;
-  requiredMissing?: boolean;
-}) {
-  const inputClass = requiredMissing
-    ? "border-red-300 bg-red-50/40 focus:border-red-400 focus:ring-red-50"
-    : "border-emerald-200 bg-white focus:border-emerald-300 focus:ring-emerald-50";
-
-  return (
-    <div className="space-y-1.5 sm:col-span-2">
-      <label
-        className={`text-sm font-medium ${
-          requiredMissing ? "text-red-700" : "text-gray-700"
-        }`}
-      >
-        {label}
-      </label>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        rows={3}
-        className={`w-full resize-y rounded-xl border px-3 py-2 text-gray-800 placeholder:text-gray-500 outline-none transition focus:ring-4 ${inputClass}`}
-      />
-      {helperText ? (
-        <p className={`text-xs ${requiredMissing ? "text-red-700" : "text-gray-500"}`}>
-          {helperText}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 export function PlayerEditor(props: { player: Player }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -129,10 +82,10 @@ export function PlayerEditor(props: { player: Player }) {
     const a = props.player;
     const b = draft;
     return (
+      a.name !== b.name ||
+      a.team !== b.team ||
       a.birthdate !== b.birthdate ||
       a.position !== b.position ||
-      a.strengths !== b.strengths ||
-      a.focus_areas !== b.focus_areas ||
       a.secondary_position !== b.secondary_position ||
       a.dominant_foot !== b.dominant_foot ||
       a.shirt_size !== b.shirt_size ||
@@ -151,6 +104,7 @@ export function PlayerEditor(props: { player: Player }) {
     shirtSize: isBlank(draft.shirt_size),
     location: isBlank(draft.location),
   };
+  const nameBlank = isBlank(draft.name);
 
   const hasAnyMissing = Object.values(missing).some(Boolean);
 
@@ -269,8 +223,27 @@ export function PlayerEditor(props: { player: Player }) {
       )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Field label="Name" value={draft.name} onChange={() => {}} disabled helperText="Managed by Coach David." />
-        <Field label="Team / level" value={draft.team ?? ""} onChange={() => {}} disabled helperText="Managed by Coach David." />
+        <Field
+          label="Name"
+          value={draft.name}
+          onChange={(v) => {
+            setSuccess(null);
+            setError(null);
+            setDraft((p) => ({ ...p, name: v }));
+          }}
+          requiredMissing={nameBlank}
+          helperText={nameBlank ? "Name can't be empty." : undefined}
+        />
+        <Field
+          label="Team / level"
+          value={draft.team ?? ""}
+          onChange={(v) => {
+            setSuccess(null);
+            setError(null);
+            setDraft((p) => ({ ...p, team: v || null }));
+          }}
+          placeholder="e.g. Rush SC 11B"
+        />
         <Field
           label="Birthday"
           value={draft.birthdate ?? ""}
@@ -281,15 +254,8 @@ export function PlayerEditor(props: { player: Player }) {
           }}
           type="date"
           placeholder="YYYY-MM-DD"
-          disabled={Boolean(props.player.crmBirthday)}
           requiredMissing={missing.birthdate}
-          helperText={
-            props.player.crmBirthday
-              ? "Managed by Coach David."
-              : missing.birthdate
-                ? "Needs to be put in."
-                : undefined
-          }
+          helperText={missing.birthdate ? "Needs to be put in." : undefined}
         />
         <Field
           label="Computed (age / birth year / age group)"
@@ -348,41 +314,17 @@ export function PlayerEditor(props: { player: Player }) {
           requiredMissing={missing.shirtSize}
           helperText={missing.shirtSize ? "Needs to be put in." : undefined}
         />
-        <TextArea
-          label="Strengths"
-          value={draft.strengths ?? ""}
-          onChange={(v) => {
-            setSuccess(null);
-            setError(null);
-            setDraft((p) => ({ ...p, strengths: v || null }));
-          }}
-          placeholder="What this player does well"
-        />
-        <TextArea
-          label="Focus areas"
-          value={draft.focus_areas ?? ""}
-          onChange={(v) => {
-            setSuccess(null);
-            setError(null);
-            setDraft((p) => ({ ...p, focus_areas: v || null }));
-          }}
-          placeholder="What this player wants to work on"
-        />
-        <TextArea
-          label="Location"
+        <Field
+          label="City"
           value={draft.location ?? ""}
           onChange={(v) => {
             setSuccess(null);
             setError(null);
             setDraft((p) => ({ ...p, location: v || null }));
           }}
-          placeholder="City, area, or general side of town"
+          placeholder="e.g. Gilbert"
           requiredMissing={missing.location}
-          helperText={
-            missing.location
-              ? "Needs to be put in. General area is enough."
-              : "Doesn’t have to be exact. Just enough to help the coach understand travel distance."
-          }
+          helperText="Just the city — helps the coach plan travel."
         />
       </div>
 
@@ -401,7 +343,7 @@ export function PlayerEditor(props: { player: Player }) {
         </button>
         <button
           type="button"
-          disabled={!changed || isPending || isUploading}
+          disabled={!changed || isPending || isUploading || nameBlank}
           onClick={() => {
             setError(null);
             setSuccess(null);
@@ -412,14 +354,13 @@ export function PlayerEditor(props: { player: Player }) {
                   method: "PATCH",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({
-                    // Birthday is sent only while the CRM has none.
-                    ...(props.player.crmBirthday ? {} : { birthdate: draft.birthdate }),
+                    name: draft.name,
+                    team_level: draft.team,
+                    birthdate: draft.birthdate,
                     position: draft.position,
                     secondary_position: draft.secondary_position,
                     dominant_foot: draft.dominant_foot,
                     photo_url: draft.photo_url,
-                    strengths: draft.strengths,
-                    focus_areas: draft.focus_areas,
                     shirt_size: draft.shirt_size,
                     location: draft.location,
                   }),

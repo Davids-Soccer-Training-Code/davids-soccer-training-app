@@ -13,7 +13,6 @@ type Player = {
   parent_id: string;
   name: string;
   birthdate: string | null;
-  birthdate_locked: boolean;
   birth_year: number | null;
   team_level: string | null;
   gender: string | null;
@@ -23,8 +22,6 @@ type Player = {
   shirt_size: string | null;
   location: string | null;
   profile_photo_url: string | null;
-  strengths: string | null;
-  focus_areas: string | null;
   long_term_development_notes: string | null;
   in_privates: boolean;
 };
@@ -988,15 +985,10 @@ export default function AdminPlayerClient(props: {
                   disabled
                 />
                 <Field
-                  label={
-                    draft.birthdate_locked
-                      ? "Birthday (from the CRM)"
-                      : "Birthday"
-                  }
+                  label="Birthday"
                   value={draft.birthdate ?? ""}
                   onChange={(v) => setDraft({ ...draft, birthdate: v || null })}
                   type="date"
-                  disabled={draft.birthdate_locked}
                 />
                 <Field
                   label="Computed (age / birth year / age group)"
@@ -1962,17 +1954,13 @@ export default function AdminPlayerClient(props: {
                             method: "PATCH",
                             securityCode,
                             body: JSON.stringify({
-                              ...(draft.birthdate_locked
-                                ? {}
-                                : { birthdate: draft.birthdate }),
+                              birthdate: draft.birthdate,
                               position: draft.primary_position,
                               secondary_position: draft.secondary_position,
                               dominant_foot: draft.dominant_foot,
                               shirt_size: draft.shirt_size,
                               location: draft.location,
                               photo_url: draft.profile_photo_url,
-                              strengths: draft.strengths,
-                              focus_areas: draft.focus_areas,
                               notes: draft.long_term_development_notes,
                               in_privates: draft.in_privates,
                             }),

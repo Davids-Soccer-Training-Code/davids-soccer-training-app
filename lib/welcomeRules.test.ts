@@ -39,7 +39,7 @@ test("shirt size and location are required", () => {
   });
   assert.deepEqual(cleanWelcomePlayer({ ...good, location: undefined }, TODAY), {
     ok: false,
-    error: "Add a location for each player. The general area is enough.",
+    error: "Add a city for each player.",
   });
 });
 

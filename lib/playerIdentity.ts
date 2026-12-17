@@ -2,14 +2,12 @@ import "server-only";
 
 import { sql } from "@/db";
 import { calculateAgeFromBirthdate } from "@/lib/playerAge";
-import { effectiveBirthdate } from "@/lib/playerIdentityRules";
 
 export type PlayerIdentity = {
   id: number;
   parentId: number;
   name: string;
   birthdate: string | null;
-  crmBirthday: string | null; // raw CRM value; settings lock the field when set
   age: number | null;
   team: string | null;
   gender: string | null;
@@ -17,8 +15,6 @@ export type PlayerIdentity = {
   secondaryPosition: string | null;
   dominantFoot: string | null;
   photoUrl: string | null;
-  strengths: string | null;
-  focusAreas: string | null;
   notes: string | null;
   shirtSize: string | null;
   location: string | null;
@@ -35,23 +31,22 @@ export type PlayerIdentity = {
 
 type Row = {
   id: number; parent_id: number; name: string;
-  crm_birthday: string | null; details_birthdate: string | null; crm_age: number | null;
+  birthday: string | null; crm_age: number | null;
   team: string | null; gender: string | null;
   position: string | null; secondary_position: string | null; dominant_foot: string | null;
-  photo_url: string | null; strengths: string | null; focus_areas: string | null; notes: string | null;
+  photo_url: string | null; notes: string | null;
   shirt_size: string | null; location: string | null; in_privates: boolean;
   parent_name: string; secondary_parent_name: string | null;
   parent_email: string | null; parent_phone: string | null; app_enabled: boolean;
 };
 
 function toIdentity(r: Row): PlayerIdentity {
-  const birthdate = effectiveBirthdate(r.crm_birthday, r.details_birthdate);
+  const birthdate = r.birthday;
   return {
     id: Number(r.id),
     parentId: Number(r.parent_id),
     name: r.name,
     birthdate,
-    crmBirthday: r.crm_birthday,
     age: calculateAgeFromBirthdate(birthdate) ?? r.crm_age ?? null,
     team: r.team,
     gender: r.gender,
@@ -59,8 +54,6 @@ function toIdentity(r: Row): PlayerIdentity {
     secondaryPosition: r.secondary_position,
     dominantFoot: r.dominant_foot,
     photoUrl: r.photo_url,
-    strengths: r.strengths,
-    focusAreas: r.focus_areas,
     notes: r.notes,
     shirtSize: r.shirt_size,
     location: r.location,
@@ -83,10 +76,10 @@ export async function loadPlayer(crmPlayerId: number): Promise<PlayerIdentity | 
   const rows = (await sql`
     SELECT
       pl.id, pl.parent_id, btrim(pl.name) AS name,
-      pl.birthday::text AS crm_birthday, d.birthdate::text AS details_birthdate,
+      pl.birthday::text AS birthday,
       pl.age AS crm_age, nullif(btrim(pl.team), '') AS team, nullif(btrim(pl.gender), '') AS gender,
       d.position, d.secondary_position, d.dominant_foot, d.photo_url,
-      d.strengths, d.focus_areas, d.notes, d.shirt_size, d.location,
+      nullif(btrim(pl.notes), '') AS notes, d.shirt_size, d.location,
       coalesce(d.in_privates, false) AS in_privates,
       btrim(pa.name) AS parent_name, pa.secondary_parent_name,
       nullif(btrim(pa.email), '') AS parent_email, nullif(btrim(pa.phone), '') AS parent_phone,
@@ -104,10 +97,10 @@ export async function listPlayersForParent(crmParentId: number): Promise<PlayerI
   const rows = (await sql`
     SELECT
       pl.id, pl.parent_id, btrim(pl.name) AS name,
-      pl.birthday::text AS crm_birthday, d.birthdate::text AS details_birthdate,
+      pl.birthday::text AS birthday,
       pl.age AS crm_age, nullif(btrim(pl.team), '') AS team, nullif(btrim(pl.gender), '') AS gender,
       d.position, d.secondary_position, d.dominant_foot, d.photo_url,
-      d.strengths, d.focus_areas, d.notes, d.shirt_size, d.location,
+      nullif(btrim(pl.notes), '') AS notes, d.shirt_size, d.location,
       coalesce(d.in_privates, false) AS in_privates,
       btrim(pa.name) AS parent_name, pa.secondary_parent_name,
       nullif(btrim(pa.email), '') AS parent_email, nullif(btrim(pa.phone), '') AS parent_phone,
@@ -128,10 +121,10 @@ export async function listAppPlayers(search?: string | null): Promise<PlayerIden
   const rows = (await sql`
     SELECT
       pl.id, pl.parent_id, btrim(pl.name) AS name,
-      pl.birthday::text AS crm_birthday, d.birthdate::text AS details_birthdate,
+      pl.birthday::text AS birthday,
       pl.age AS crm_age, nullif(btrim(pl.team), '') AS team, nullif(btrim(pl.gender), '') AS gender,
       d.position, d.secondary_position, d.dominant_foot, d.photo_url,
-      d.strengths, d.focus_areas, d.notes, d.shirt_size, d.location,
+      nullif(btrim(pl.notes), '') AS notes, d.shirt_size, d.location,
       coalesce(d.in_privates, false) AS in_privates,
       btrim(pa.name) AS parent_name, pa.secondary_parent_name,
       nullif(btrim(pa.email), '') AS parent_email, nullif(btrim(pa.phone), '') AS parent_phone,

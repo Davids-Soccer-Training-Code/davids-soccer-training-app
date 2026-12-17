@@ -130,7 +130,7 @@ export async function POST(
   Promise.resolve().then(async () => {
     try {
       const playerRows = (await sql`
-        SELECT pl.name, coalesce(pl.birthday, d.birthdate)::text AS birthdate, d.position AS primary_position
+        SELECT pl.name, pl.birthday::text AS birthdate, d.position AS primary_position
         FROM crm_players pl
         LEFT JOIN player_details d ON d.crm_player_id = pl.id
         WHERE pl.id = ${crmPlayerId}

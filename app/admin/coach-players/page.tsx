@@ -38,8 +38,7 @@ type Row = {
   team: string | null;
   position: string | null;
   secondary_position: string | null;
-  coach_notes: string | null;
-  crm_notes: string | null;
+  notes: string | null;
   unconfirmed: boolean;
 };
 
@@ -215,18 +214,13 @@ export default async function CoachPlayersPage({
       (SELECT count(*)::int FROM crm_players sib WHERE sib.parent_id = pl.parent_id) AS siblings,
       COALESCE(pc.has_shirt, false) AS has_shirt,
       COALESCE(pc.has_photo, false) AS has_photo,
-      -- The player's own details: what a coach typed (player_details) wins,
-      -- the CRM intake answer fills the gaps.
-      COALESCE(pd.age, pl.age) AS age,
-      COALESCE(pl.birthday, pd.birthdate)::text AS birthdate,
-      COALESCE(
-        NULLIF(btrim(pd.team), ''),
-        NULLIF(btrim(pl.team), '')
-      ) AS team,
+      -- Age, birthday, team and notes live only in crm_players.
+      pl.age AS age,
+      pl.birthday::text AS birthdate,
+      NULLIF(btrim(pl.team), '') AS team,
       NULLIF(btrim(pd.position), '') AS position,
       NULLIF(btrim(pd.secondary_position), '') AS secondary_position,
-      NULLIF(btrim(pd.notes), '') AS coach_notes,
-      NULLIF(btrim(pl.notes), '') AS crm_notes,
+      NULLIF(btrim(pl.notes), '') AS notes,
       -- An upcoming session with no player attached in the CRM, matched to
       -- this player only because they're in the family on the booking.
       COALESCE(bool_or(a.inferred) FILTER (WHERE NOT a.is_past), false) AS unconfirmed
@@ -242,7 +236,7 @@ export default async function CoachPlayersPage({
              pk.package_type, pk.total_sessions, u.done, u.booked,
              pc.has_shirt, pc.has_photo,
              pl.age, pl.birthday, pl.team, pl.notes,
-             pd.age, pd.birthdate, pd.team, pd.position, pd.secondary_position, pd.notes
+             pd.position, pd.secondary_position
     -- A player booked for next week but never yet trained belongs on the
     -- roster: that session is exactly what the coach needs to prepare for.
     -- They sort first (nulls first here, then pinned to the top in the client)
@@ -282,8 +276,7 @@ export default async function CoachPlayersPage({
       team: r.team,
       position: r.position,
       secondaryPosition: r.secondary_position,
-      coachNotes: r.coach_notes,
-      crmNotes: r.crm_notes,
+      notes: r.notes,
       unconfirmed: r.unconfirmed,
       parentName: r.parent_name,
       crmParentUrl: r.crm_parent_id ? `${CRM_BASE_URL}/contacts/${r.crm_parent_id}` : null,

@@ -287,7 +287,7 @@ export async function POST(request: NextRequest) {
           age: calculateAgeFromBirthdate(player.birthdate) ?? player.age ?? 0,
           dominantFoot: cleanNullable(player.dominantFoot),
           teamLevel: cleanNullable(player.team),
-          notes: cleanNullable(player.focusAreas || player.notes || ""),
+          notes: cleanNullable(player.notes || ""),
           inPrivates: player.inPrivates,
         };
       });

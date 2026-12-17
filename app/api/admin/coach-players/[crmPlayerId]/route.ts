@@ -93,24 +93,26 @@ export async function PATCH(
 
   if (hasDetails) {
     // A field the caller left out keeps its stored value; one sent as null is
-    // cleared. That's what the CASE pairs below say.
-    await sql`
-      INSERT INTO player_details (crm_player_id, age, team, position, notes)
-      VALUES (${id}, ${age ?? null}, ${team ?? null}, ${position ?? null}, ${notes ?? null})
-      ON CONFLICT (crm_player_id) DO UPDATE
-      SET age = CASE
-            WHEN ${age !== undefined} THEN ${age ?? null}::int ELSE player_details.age END,
-          team = CASE
-            WHEN ${team !== undefined} THEN ${team ?? null}::text
-            ELSE player_details.team END,
-          position = CASE
-            WHEN ${position !== undefined} THEN ${position ?? null}::text
-            ELSE player_details.position END,
-          notes = CASE
-            WHEN ${notes !== undefined} THEN ${notes ?? null}::text
-            ELSE player_details.notes END,
+    // cleared. Age, team and notes live only in crm_players; position is the
+    // app's own detail.
+    if (age !== undefined || team !== undefined || notes !== undefined) {
+      await sql`
+        UPDATE crm_players SET
+          age = CASE WHEN ${age !== undefined} THEN ${age ?? null}::int ELSE age END,
+          team = CASE WHEN ${team !== undefined} THEN ${team ?? null}::text ELSE team END,
+          notes = CASE WHEN ${notes !== undefined} THEN ${notes ?? null}::text ELSE notes END,
           updated_at = now()
-    `;
+        WHERE id = ${id}
+      `;
+    }
+    if (position !== undefined) {
+      await sql`
+        INSERT INTO player_details (crm_player_id, position)
+        VALUES (${id}, ${position ?? null})
+        ON CONFLICT (crm_player_id) DO UPDATE
+        SET position = EXCLUDED.position, updated_at = now()
+      `;
+    }
   }
 
   return Response.json({ ok: true });

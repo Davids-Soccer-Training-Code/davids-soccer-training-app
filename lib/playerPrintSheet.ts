@@ -92,7 +92,6 @@ export type PlayerSheetData = {
     primaryPosition: string | null;
     secondaryPosition: string | null;
     dominantFoot: string | null;
-    focusAreas: string | null;
   };
   parent: {
     name: string | null;
@@ -122,7 +121,6 @@ type PlayerRow = {
   primary_position: string | null;
   secondary_position: string | null;
   dominant_foot: string | null;
-  focus_areas: string | null;
   profile_photo_url: string | null;
   parent_name: string | null;
   secondary_parent_name: string | null;
@@ -253,7 +251,6 @@ export async function getPlayerSheetData(crmPlayerId: number): Promise<PlayerShe
     primary_position: identity.position,
     secondary_position: identity.secondaryPosition,
     dominant_foot: identity.dominantFoot,
-    focus_areas: identity.focusAreas,
     profile_photo_url: identity.photoUrl,
     parent_name: identity.parent.name,
     secondary_parent_name: identity.parent.secondaryName,
@@ -446,7 +443,6 @@ export async function getPlayerSheetData(crmPlayerId: number): Promise<PlayerShe
       primaryPosition: player.primary_position,
       secondaryPosition: player.secondary_position,
       dominantFoot: player.dominant_foot,
-      focusAreas: player.focus_areas,
     },
     parent: {
       name: player.parent_name,

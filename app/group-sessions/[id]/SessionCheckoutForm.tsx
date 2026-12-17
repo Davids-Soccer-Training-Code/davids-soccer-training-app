@@ -13,7 +13,6 @@ type PlayerOption = {
   age: number | null;
   dominant_foot: string | null;
   team_level: string | null;
-  focus_areas: string | null;
   long_term_development_notes: string | null;
   in_privates: boolean;
 };

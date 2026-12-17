@@ -10,8 +10,7 @@ import { DOMINANT_FEET, MAX_LOCATION_LENGTH, MAX_SHIRT_SIZE_LENGTH } from "@/lib
 export type WelcomePlayer = {
   id: number;
   name: string;
-  crmBirthday: string | null; // YYYY-MM-DD from crm_players; shown, not editable
-  birthdate: string | null; // YYYY-MM-DD from player_details
+  birthdate: string | null; // YYYY-MM-DD from crm_players.birthday
   position: string | null;
   secondaryPosition: string | null;
   dominantFoot: string | null;
@@ -201,7 +200,6 @@ function PasswordStep({ onDone }: { onDone: (next: WelcomeStep) => void }) {
 type Draft = {
   crmPlayerId: number;
   name: string;
-  crmBirthday: string | null;
   birthdate: string;
   position: string;
   secondaryPosition: string;
@@ -217,7 +215,6 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
     players.map((p) => ({
       crmPlayerId: p.id,
       name: p.name,
-      crmBirthday: p.crmBirthday,
       birthdate: p.birthdate ?? "",
       position: p.position ?? "",
       secondaryPosition: p.secondaryPosition ?? "",
@@ -256,7 +253,7 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
     const { ok, data } = await postJson("/api/welcome/players", {
       players: drafts.map((d) => ({
         crmPlayerId: d.crmPlayerId,
-        birthdate: d.crmBirthday ? null : d.birthdate || null,
+        birthdate: d.birthdate || null,
         position: d.position,
         secondaryPosition: d.secondaryPosition || null,
         dominantFoot: d.dominantFoot,
@@ -287,19 +284,15 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
         <section key={d.crmPlayerId} className={CARD}>
           <h2 className="text-lg font-semibold text-gray-900">{d.name}</h2>
 
-          {d.crmBirthday ? (
-            <p className="text-sm text-gray-600">Birthday: {d.crmBirthday}</p>
-          ) : (
-            <label className="block space-y-1">
-              <span className="text-sm font-medium text-gray-700">Birthday</span>
-              <input
-                type="date"
-                value={d.birthdate}
-                onChange={(e) => patch(i, { birthdate: e.target.value })}
-                className={INPUT}
-              />
-            </label>
-          )}
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-gray-700">Birthday</span>
+            <input
+              type="date"
+              value={d.birthdate}
+              onChange={(e) => patch(i, { birthdate: e.target.value })}
+              className={INPUT}
+            />
+          </label>
 
           <label className="block space-y-1">
             <span className="text-sm font-medium text-gray-700">Position</span>
@@ -350,16 +343,16 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
           </label>
 
           <label className="block space-y-1">
-            <span className="text-sm font-medium text-gray-700">Location</span>
+            <span className="text-sm font-medium text-gray-700">City</span>
             <input
               value={d.location}
               onChange={(e) => patch(i, { location: e.target.value })}
-              placeholder="City or area, e.g. Gilbert, north Mesa"
+              placeholder="e.g. Gilbert, Mesa"
               maxLength={MAX_LOCATION_LENGTH}
               className={INPUT}
             />
             <span className="block text-xs text-gray-500">
-              The general area is enough. It helps Coach David plan travel.
+              Just the city — helps Coach David plan travel.
             </span>
           </label>
 
