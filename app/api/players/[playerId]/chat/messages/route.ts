@@ -64,7 +64,7 @@ async function saveContextSnapshot(
       (${conversationId},
        ${JSON.stringify(contextData.player)},
        ${JSON.stringify(contextData.latestMetrics)},
-       ${JSON.stringify(contextData.goals)},
+       ${JSON.stringify([])}, -- goals retired 2026-12-16
        ${JSON.stringify(contextData.recentSessions)},
        ${JSON.stringify(contextData.testHistory)},
        true)

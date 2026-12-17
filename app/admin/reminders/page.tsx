@@ -53,6 +53,9 @@ export default async function RemindersPage({
     JOIN crm_players pl ON pl.id = cr.crm_player_id
     LEFT JOIN crm_parents p ON p.id = pl.parent_id
     WHERE cr.status = 'open'
+      -- Goals were retired 2026-12-16; old goal reminders stay in the table
+      -- but are no longer shown.
+      AND cr.kind NOT IN ('goal_setup', 'goal_checkin')
     ORDER BY cr.created_at ASC, cr.anchor_date ASC
   `) as unknown as Row[];
 

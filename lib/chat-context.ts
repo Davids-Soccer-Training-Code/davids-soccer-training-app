@@ -18,11 +18,6 @@ export type PlayerContextData = {
     computedAt: string;
     data: Record<string, unknown>;
   } | null;
-  goals: Array<{
-    name: string;
-    dueDate: string | null;
-    completed: boolean;
-  }>;
   recentSessions: Array<{
     date: string;
     title: string;
@@ -57,15 +52,6 @@ export async function preparePlayerContext(crmPlayerId: number): Promise<PlayerC
       }
     : null;
 
-  // 3. Get active goals
-  const goalsRows = await sql`
-    SELECT name, due_date::text as due_date, completed
-    FROM player_goals
-    WHERE crm_player_id = ${crmPlayerId}
-    ORDER BY completed ASC, due_date ASC NULLS LAST
-    LIMIT 20
-  ` as unknown as Array<{ name: string; due_date: string | null; completed: boolean }>;
-
   // 4. Recent sessions from the CRM (the player_sessions write-ups are not carried)
   const sessionsRows = await listPlayerSessions(crmPlayerId, 20);
 
@@ -92,11 +78,6 @@ export async function preparePlayerContext(crmPlayerId: number): Promise<PlayerC
       developmentNotes: player.notes,
     },
     latestMetrics,
-    goals: goalsRows.map((g) => ({
-      name: g.name,
-      dueDate: g.due_date,
-      completed: g.completed,
-    })),
     recentSessions: sessionsRows.map((s) => ({
       date: s.date,
       title: s.title ?? (s.source === "first" ? "First session" : "Training session"),
@@ -129,9 +110,6 @@ PLAYER PROFILE:
 
 LONG-TERM DEVELOPMENT NOTES: ${contextData.player.developmentNotes || "Not yet documented"}
 
-CURRENT GOALS (${contextData.goals.length} total):
-${contextData.goals.length > 0 ? contextData.goals.map((g) => `- ${g.completed ? "✓" : "○"} ${g.name}${g.dueDate ? ` (Due: ${g.dueDate})` : ""}`).join("\n") : "No goals set yet"}
-
 RECENT TRAINING SESSIONS (${contextData.recentSessions.length} total):
 ${contextData.recentSessions.length > 0 ? contextData.recentSessions.map((s) => `- ${s.date}: ${s.title}\n  Focus: ${s.focusAreas || "N/A"}\n  Activities: ${s.activities || "N/A"}`).join("\n\n") : "No training sessions recorded yet"}
 
@@ -144,13 +122,12 @@ ${contextData.testHistory.length > 0 ? contextData.testHistory.map((t) => `- ${t
 FULL DATA AVAILABLE:
 You have access to the complete player profile data including:
 - All ${contextData.testHistory.length} test results with detailed scores
-- All ${contextData.goals.length} goals and their status
 - ${contextData.recentSessions.length} recent training sessions
 ${contextData.latestMetrics ? `- ${Object.keys(contextData.latestMetrics.data).length} computed performance metrics` : ""}
 
 CRITICAL INSTRUCTIONS - YOUR COACHING STYLE:
 
-1. **You ARE Coach David** - Don't say "from the data" or "Coach David tracked this". Just reference the test scores, sessions, and goals naturally like YOU tracked them.
+1. **You ARE Coach David** - Don't say "from the data" or "Coach David tracked this". Just reference the test scores and sessions naturally like YOU tracked them.
 
 2. **Understand soccer test questions**:
    - "Worst test score" = Lowest individual score across all tests (lower is worse, like a 1 or 2)
@@ -175,7 +152,7 @@ CRITICAL INSTRUCTIONS - YOUR COACHING STYLE:
    ❌ "From the data you shared earlier..."
    ✅ "Looking at your latest test..."
 
-5. **Answer directly using the data above** - All test scores, sessions, goals, and metrics are listed above. NEVER say "send me your scores" or "if you want more detail, share the data". You ALREADY HAVE all the data. Just answer the question using what's above.
+5. **Answer directly using the data above** - All test scores, sessions, and metrics are listed above. NEVER say "send me your scores" or "if you want more detail, share the data". You ALREADY HAVE all the data. Just answer the question using what's above.
 
 6. **Keep it SHORT** - 2-3 short paragraphs max. Parents don't want essays.
 

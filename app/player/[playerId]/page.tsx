@@ -2,15 +2,12 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   BarChart2,
-  Target,
   MessageSquare,
   Upload,
   ChevronRight,
   AlertCircle,
   Trophy,
-  Star,
   Flame,
-  CheckCircle2,
   ArrowRight,
   Zap,
 } from "lucide-react";
@@ -18,23 +15,6 @@ import {
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { getPlayerSessionStats } from "@/lib/playerIdentity";
 import { sql } from "@/db";
-import { DashboardGoalSteps } from "./ui/DashboardGoalSteps";
-
-type ActiveGoalRow = {
-  id: string;
-  title: string;
-  description: string | null;
-  start_date: string;
-  end_date: string;
-};
-
-type GoalStepRow = {
-  id: string;
-  period_goal_id: string;
-  title: string;
-  completed: boolean;
-  target_date: string | null;
-};
 
 type CoachingReportRow = {
   id: string;
@@ -95,10 +75,8 @@ export default async function PlayerDashboardPage(props: {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
   const crmPlayerId = player.id;
-  const today = new Date().toISOString().slice(0, 10);
 
   const [
-    activeGoalRows,
     latestReportRows,
     activeChallengeRows,
     testCountRows,
@@ -107,16 +85,6 @@ export default async function PlayerDashboardPage(props: {
     reportCountRows,
     completedChallengeCountRows,
   ] = await Promise.all([
-    sql`
-      SELECT id, title, description, start_date::text AS start_date, end_date::text AS end_date
-      FROM player_period_goals
-      WHERE crm_player_id = ${crmPlayerId}
-        AND start_date <= ${today}::date
-        AND end_date >= ${today}::date
-      ORDER BY start_date DESC
-      LIMIT 1
-    ` as unknown as Promise<ActiveGoalRow[]>,
-
     sql`
       SELECT id, type, title, report_date::text AS report_date, content
       FROM player_coaching_reports
@@ -154,19 +122,8 @@ export default async function PlayerDashboardPage(props: {
     ` as unknown as Promise<CountRow[]>,
   ]);
 
-  const activeGoal = activeGoalRows[0] ?? null;
   const latestReport = latestReportRows[0] ?? null;
   const activeChallenge = activeChallengeRows[0] ?? null;
-
-  // Fetch active goal steps if we have an active goal
-  const goalSteps: GoalStepRow[] = activeGoal
-    ? ((await sql`
-        SELECT id, period_goal_id, title, completed, target_date::text AS target_date
-        FROM player_goal_steps
-        WHERE period_goal_id = ${activeGoal.id}
-        ORDER BY sort_order ASC, created_at ASC
-      `) as unknown as GoalStepRow[])
-    : [];
 
   const testCount = parseInt(testCountRows[0]?.count ?? "0");
   const sessionCount = sessionStats.count;
@@ -185,10 +142,6 @@ export default async function PlayerDashboardPage(props: {
   const base = `/player/${playerId}`;
 
   const firstName = player.name.split(" ")[0];
-
-  // Completed steps count for goal header
-  const stepsCompleted = goalSteps.filter((s) => s.completed).length;
-  const stepsTotal = goalSteps.length;
 
   return (
     <div className="space-y-6">
@@ -250,81 +203,6 @@ export default async function PlayerDashboardPage(props: {
           </div>
         ))}
       </div>
-
-      {/* Active goal card */}
-      {activeGoal ? (
-        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 to-emerald-700 shadow-lg">
-          <div className="px-5 pt-5 pb-4">
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Star className="h-3.5 w-3.5 text-emerald-200" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-emerald-200">
-                    This Week&apos;s Goal
-                  </span>
-                </div>
-                <h3 className="mt-1 text-lg font-bold text-white leading-snug">
-                  {activeGoal.title}
-                </h3>
-                <p className="mt-0.5 text-xs text-emerald-200">
-                  {formatDate(activeGoal.start_date)} – {formatDate(activeGoal.end_date)}
-                  {stepsTotal > 0 && (
-                    <span className="ml-2 font-semibold">
-                      · {stepsCompleted}/{stepsTotal} steps done
-                    </span>
-                  )}
-                </p>
-              </div>
-              <Link
-                href={`${base}/goals`}
-                className="shrink-0 flex items-center gap-1 rounded-xl bg-white/15 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
-              >
-                All goals <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
-
-            {activeGoal.description && (
-              <p className="mb-3 text-sm text-emerald-100 leading-relaxed">
-                {activeGoal.description}
-              </p>
-            )}
-
-            {goalSteps.length > 0 ? (
-              <DashboardGoalSteps
-                playerId={playerId}
-                goalId={activeGoal.id}
-                initialSteps={goalSteps}
-              />
-            ) : (
-              <p className="text-sm text-emerald-200 italic">No steps added yet for this goal.</p>
-            )}
-          </div>
-
-          {/* All complete celebration */}
-          {stepsTotal > 0 && stepsCompleted === stepsTotal && (
-            <div className="border-t border-white/20 bg-white/10 px-5 py-3 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-white" />
-              <span className="text-sm font-semibold text-white">
-                All steps complete — great week! 🎉
-              </span>
-            </div>
-          )}
-        </div>
-      ) : (
-        <Link
-          href={`${base}/goals`}
-          className="group flex items-center gap-4 rounded-3xl border border-emerald-200 bg-emerald-50 px-5 py-4 transition hover:border-emerald-300 hover:bg-emerald-100"
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100">
-            <Target className="h-5 w-5 text-emerald-600" />
-          </div>
-          <div className="flex-1">
-            <div className="text-sm font-semibold text-emerald-800">No active goal this week</div>
-            <div className="text-xs text-emerald-600 mt-0.5">Check back after your next session — Coach David will set one.</div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-emerald-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" />
-        </Link>
-      )}
 
       {/* Latest coach note + Challenge CTA — side by side on sm+ */}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -437,18 +315,6 @@ export default async function PlayerDashboardPage(props: {
       {/* Bottom nav cards */}
       <div className="grid gap-3 sm:grid-cols-2">
         {[
-          {
-            icon: Target,
-            href: `${base}/goals`,
-            title: "Goals",
-            stat: activeGoal ? activeGoal.title : "No active goal",
-            sub: activeGoal
-              ? `${stepsCompleted} of ${stepsTotal} steps done this week`
-              : "Coach sets new goals each week",
-            iconBg: "bg-emerald-50",
-            iconColor: "text-emerald-600",
-            border: "hover:border-emerald-200",
-          },
           {
             icon: MessageSquare,
             href: `${base}/reports`,
