@@ -79,7 +79,7 @@
 |---|---|---|
 | Schema | `migrations/0059_crm_history_fks.sql` | 1 |
 | Identity | `lib/playerIdentityRules.ts` (+ test), `lib/playerIdentity.ts` | 2 |
-| Access | `lib/assertOwnsPlayer.ts`, `lib/requirePlayer.ts` | 3 |
+| Access | `lib/playerAccess.ts`, `lib/requirePlayer.ts` | 3 |
 | Removals | admin parents/aprent/private-sessions/orders, points, feedback, admin sessions, auto-notes | 4 |
 | Shared libs | `lib/playerRankData.ts`, `getPlayerRank.ts`, `chat-context.ts`, `openai-chat.ts`, `coachReminders.ts`, `playerPrintSheet.ts`, `adminSms.ts`, `computePlayerProfile.ts` callers | 5 |
 | Parent pages | `app/players/**`, `app/player/[playerId]/**` | 6 |
@@ -519,18 +519,18 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: Access helpers
 
 **Files:**
-- Modify: `lib/assertOwnsPlayer.ts` (rewrite)
-- Create: `lib/requirePlayer.ts`
+- Create: `lib/playerAccess.ts`, `lib/requirePlayer.ts`
+- Leave `lib/assertOwnsPlayer.ts` untouched. Its callers keep compiling against it until Task 7 moves them to `assertPlayerAccess` and deletes it.
 
 **Interfaces:**
 - Consumes: `getViewerFromRequest(req): Promise<Viewer | null>` (`lib/viewer.ts`), plus Task 2's `parseCrmPlayerId`, `canViewPlayer`, `loadPlayer` and `PlayerIdentity`. Session user fields are `kind`, `crmParentId`, `staffId` and `isAdmin` (`types/next-auth.d.ts`).
 - Produces:
   ```ts
-  // lib/assertOwnsPlayer.ts
+  // lib/playerAccess.ts
   export type PlayerAccess =
     | { ok: true; viewer: Viewer; crmPlayerId: number; player: PlayerIdentity }
     | { ok: false; res: Response };
-  export async function assertOwnsPlayer(req: NextRequest, playerIdParam: string): Promise<PlayerAccess>;
+  export async function assertPlayerAccess(req: NextRequest, playerIdParam: string): Promise<PlayerAccess>;
 
   // lib/requirePlayer.ts
   export type PageViewer = { kind: "parent"; crmParentId: number } | { kind: "staff"; staffId: number };
@@ -538,7 +538,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   export async function requirePlayerPage(playerIdParam: string): Promise<{ viewer: PageViewer; player: PlayerIdentity }>; // notFound() if bad id / not visible
   ```
 
-- [ ] **Step 1: Rewrite `lib/assertOwnsPlayer.ts`**
+- [ ] **Step 1: Write `lib/playerAccess.ts`**
 
 ```ts
 import "server-only";
@@ -558,7 +558,7 @@ const notFound = (): PlayerAccess => ({ ok: false, res: new Response("Not found"
 // Route handlers under /api/players/[playerId]: staff may open any CRM kid; a
 // parent only their own kids, and only while their app access is on. Anything
 // else, old UUID ids included, is a 404 so ids cannot be probed.
-export async function assertOwnsPlayer(req: NextRequest, playerIdParam: string): Promise<PlayerAccess> {
+export async function assertPlayerAccess(req: NextRequest, playerIdParam: string): Promise<PlayerAccess> {
   const viewer = await getViewerFromRequest(req);
   if (!viewer) return { ok: false, res: new Response("Unauthorized", { status: 401 }) };
 
@@ -624,17 +624,13 @@ export async function requirePlayerPage(
 }
 ```
 
-- [ ] **Step 3: Check that every caller still compiles.**
-  - Callers of `assertOwnsPlayer` read `auth.parentId`, which is now gone. List them with `grep -rln "assertOwnsPlayer" app` and keep the list.
-  - Don't fix them here; Task 7 rewrites them.
-  - To keep tsc green in between, add this line to the `ok: true` branch of `PlayerAccess`: `/** @deprecated removed in Task 7 */ parentId?: never;`. Callers then fail only where they actually use `auth.parentId`.
-  - If tsc still errors in those callers, leave the old file as `lib/assertOwnsPlayerLegacy.ts`, imported by the existing callers through a one-line re-export. Task 7 deletes it. Name in the report the option you chose.
+- [ ] **Step 3:** Don't touch any caller. `lib/assertOwnsPlayer.ts` stays as it is until Task 7.
 - [ ] **Step 4: Type-check, lint and commit**
 
 ```bash
 npx tsc --noEmit 2>&1 | grep -v "^\.next/" ; npx eslint lib/assertOwnsPlayer.ts lib/requirePlayer.ts
-git add lib/assertOwnsPlayer.ts lib/requirePlayer.ts   # plus lib/assertOwnsPlayerLegacy.ts if used
-git commit -m "Access helpers on CRM ids: assertOwnsPlayer, requirePlayerPage
+git add lib/playerAccess.ts lib/requirePlayer.ts
+git commit -m "Access helpers on CRM ids: assertPlayerAccess, requirePlayerPage
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
@@ -780,13 +776,13 @@ export async function closeRemindersForPlayer(crmPlayerId: number): Promise<numb
 - `app/private-training-waiver/page.tsx`, `app/private-training-waiver/WaiverSigningForm.tsx`
 - `app/api/cron/birthday-text/route.ts`
 - `app/ui/VideoCard.tsx`
-- Delete `lib/assertOwnsPlayerLegacy.ts` if Task 3 created it.
+- Delete `lib/assertOwnsPlayer.ts` once no caller imports it.
 
 **Rules (on top of the Task 5 recipe):**
 - **Every handler** starts with:
   ```ts
   const { playerId } = await ctx.params;
-  const auth = await assertOwnsPlayer(req, playerId);
+  const auth = await assertPlayerAccess(req, playerId); // from @/lib/playerAccess
   if (!auth.ok) return auth.res;
   const { crmPlayerId, viewer } = auth;
   ```
@@ -823,7 +819,7 @@ export async function closeRemindersForPlayer(crmPlayerId: number): Promise<numb
   grep -rn "ON CONFLICT (player_id\|ON CONFLICT (challenge_id, player_id" app lib
   ```
   ```bash
-  grep -rn "assertOwnsPlayerLegacy" app lib
+  grep -rn "assertOwnsPlayer" app lib
   ```
 - [ ] **Step 3:** Run every rewritten SELECT once read-only with `crm_player_id = 50`, from a throwaway script, then delete it. Don't run INSERT, UPDATE or DELETE statements.
 - [ ] **Step 4:** Run `npm test` and `tsc`, then `eslint` on the changed files. Commit by file name: "Parent APIs on CRM ids".
