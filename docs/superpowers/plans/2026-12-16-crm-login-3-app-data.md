@@ -6,7 +6,7 @@
 
 **Architecture:**
 - One identity module, `lib/playerIdentity.ts`, loads a CRM player with its `player_details` row and its CRM parent. One rules module, `lib/playerIdentityRules.ts`, holds the pure parts: id parsing, birthday fallback and the access rule.
-- Access goes through two helpers: `assertOwnsPlayer` for route handlers and `requirePlayerPage` for server pages. Both are built on the plan 2 viewer and session.
+- Access goes through two helpers: `assertPlayerAccess` (`lib/playerAccess.ts`) for route handlers and `requirePlayerPage` for server pages. Both are built on the plan 2 viewer and session.
 - Training tables are read and written only through their `crm_player_id` column. Old rows, where `crm_player_id IS NULL`, become invisible. That is the agreed "start fresh".
 
 **Tech stack:** Next.js 16 (app router), next-auth 4.24.15 (JWT), `@neondatabase/serverless` tagged-template `sql`, `tsx --test` for unit tests. The CRM repo uses Next.js 16, MUI and `pg`.
@@ -628,7 +628,7 @@ export async function requirePlayerPage(
 - [ ] **Step 4: Type-check, lint and commit**
 
 ```bash
-npx tsc --noEmit 2>&1 | grep -v "^\.next/" ; npx eslint lib/assertOwnsPlayer.ts lib/requirePlayer.ts
+npx tsc --noEmit 2>&1 | grep -v "^\.next/" ; npx eslint lib/playerAccess.ts lib/requirePlayer.ts
 git add lib/playerAccess.ts lib/requirePlayer.ts
 git commit -m "Access helpers on CRM ids: assertPlayerAccess, requirePlayerPage
 
