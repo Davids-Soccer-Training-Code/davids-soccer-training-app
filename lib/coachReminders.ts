@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sql } from "@/db";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 
 // The reminder rules. Generation and closing live together so a rule and the
 // condition that satisfies it can't drift apart.
@@ -80,13 +81,12 @@ async function generateMiniNotes(): Promise<number> {
       SELECT DISTINCT ON (v.crm_player_id)
         v.coach_slug, v.crm_player_id, v.source, v.session_id, v.session_date
       FROM coach_player_sessions v
-      LEFT JOIN players app ON app.crm_player_id = v.crm_player_id
       WHERE (v.session_date::timestamptz) <= now()
         AND ((v.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
               >= ${START_DATE}::date
         AND NOT EXISTS (
         SELECT 1 FROM player_coaching_reports r
-        WHERE r.player_id = app.id
+        WHERE r.crm_player_id = v.crm_player_id
           AND r.type = 'blurb'
           AND r.report_date >= ((v.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
         )
@@ -130,7 +130,6 @@ async function generateInitialReports(): Promise<number> {
       'intro',
       ((f.first_at::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     FROM firsts f
-    LEFT JOIN players app ON app.crm_player_id = f.crm_player_id
     WHERE (f.package_sessions >= 1 OR f.past_sessions >= 2)
       AND ((f.first_at::timestamptz) AT TIME ZONE 'America/Phoenix')::date >= ${START_DATE}::date
       AND EXISTS (
@@ -138,7 +137,7 @@ async function generateInitialReports(): Promise<number> {
       )
       AND NOT EXISTS (
       SELECT 1 FROM player_coaching_reports r
-      WHERE r.player_id = app.id AND r.type = 'baseline'
+      WHERE r.crm_player_id = f.crm_player_id AND r.type = 'baseline'
     )
     ON CONFLICT (kind, crm_player_id, anchor) DO NOTHING
     RETURNING id
@@ -179,13 +178,12 @@ async function generateProgressReports(): Promise<number> {
       'count:' || m.n,
       ((m.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     FROM milestones m
-    LEFT JOIN players app ON app.crm_player_id = m.crm_player_id
     WHERE EXISTS (
         SELECT 1 FROM crm_players_in_program ip WHERE ip.crm_player_id = m.crm_player_id
       )
       AND NOT EXISTS (
       SELECT 1 FROM player_coaching_reports r
-      WHERE r.player_id = app.id
+      WHERE r.crm_player_id = m.crm_player_id
         AND r.type = 'progress'
         AND r.report_date >= ((m.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     )
@@ -314,13 +312,12 @@ async function generateDataCollection(): Promise<number> {
       'count:' || m.n,
       ((m.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     FROM milestones m
-    LEFT JOIN players app ON app.crm_player_id = m.crm_player_id
     WHERE EXISTS (
         SELECT 1 FROM crm_players_in_program ip WHERE ip.crm_player_id = m.crm_player_id
       )
       AND NOT EXISTS (
       SELECT 1 FROM player_tests t
-      WHERE t.player_id = app.id
+      WHERE t.crm_player_id = m.crm_player_id
         AND t.test_date >= ((m.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     )
     ON CONFLICT (kind, crm_player_id, anchor) DO NOTHING
@@ -347,14 +344,13 @@ async function generateDataCollection(): Promise<number> {
       'intro',
       ((f.first_at::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     FROM firsts f
-    LEFT JOIN players app ON app.crm_player_id = f.crm_player_id
     WHERE (f.package_sessions >= 1 OR f.past_sessions >= 2)
       AND ((f.first_at::timestamptz) AT TIME ZONE 'America/Phoenix')::date >= ${START_DATE}::date
       AND EXISTS (
         SELECT 1 FROM crm_players_in_program ip WHERE ip.crm_player_id = f.crm_player_id
       )
       AND NOT EXISTS (
-      SELECT 1 FROM player_tests t WHERE t.player_id = app.id
+      SELECT 1 FROM player_tests t WHERE t.crm_player_id = f.crm_player_id
     )
     ON CONFLICT (kind, crm_player_id, anchor) DO NOTHING
     RETURNING id
@@ -384,14 +380,13 @@ async function generateGoalSetup(): Promise<number> {
       'no-active-goal',
       (now() AT TIME ZONE 'America/Phoenix')::date
     FROM last_seen l
-    LEFT JOIN players app ON app.crm_player_id = l.crm_player_id
     WHERE ((l.last_at::timestamptz) AT TIME ZONE 'America/Phoenix')::date >= ${START_DATE}::date
       AND EXISTS (
         SELECT 1 FROM crm_players_in_program ip WHERE ip.crm_player_id = l.crm_player_id
       )
       AND NOT EXISTS (
         SELECT 1 FROM player_period_goals g
-        WHERE g.player_id = app.id
+        WHERE g.crm_player_id = l.crm_player_id
           AND g.end_date >= (now() AT TIME ZONE 'America/Phoenix')::date
       )
     ON CONFLICT (kind, crm_player_id, anchor) DO NOTHING
@@ -431,12 +426,11 @@ async function generateGoalCheckins(): Promise<number> {
       'count:' || e.n,
       ((e.session_date::timestamptz) AT TIME ZONE 'America/Phoenix')::date
     FROM every_other e
-    LEFT JOIN players app ON app.crm_player_id = e.crm_player_id
     -- Only worth asking about progress when there's a goal to progress against;
     -- otherwise goal_setup is the reminder that applies.
     WHERE EXISTS (
       SELECT 1 FROM player_period_goals g
-      WHERE g.player_id = app.id
+      WHERE g.crm_player_id = e.crm_player_id
         AND g.end_date >= (now() AT TIME ZONE 'America/Phoenix')::date
     )
       AND EXISTS (
@@ -450,18 +444,16 @@ async function generateGoalCheckins(): Promise<number> {
 
 // A goal_setup reminder answers itself the moment a live period goal exists.
 // See closeSatisfied for what `onlyPlayer` is doing.
-async function closeSatisfiedGoals(onlyPlayer: string | null = null): Promise<number> {
+async function closeSatisfiedGoals(onlyPlayer: number | null = null): Promise<number> {
   const rows = (await sql`
     UPDATE coach_reminders cr
     SET status = 'done', done_at = now()
-    FROM players app
-    WHERE app.crm_player_id = cr.crm_player_id
-      AND cr.status = 'open'
+    WHERE cr.status = 'open'
       AND cr.kind = 'goal_setup'
-      AND (${onlyPlayer}::uuid IS NULL OR app.id = ${onlyPlayer}::uuid)
+      AND (${onlyPlayer}::int IS NULL OR cr.crm_player_id = ${onlyPlayer}::int)
       AND EXISTS (
         SELECT 1 FROM player_period_goals g
-        WHERE g.player_id = app.id
+        WHERE g.crm_player_id = cr.crm_player_id
           AND g.end_date >= (now() AT TIME ZONE 'America/Phoenix')::date
       )
     RETURNING cr.id
@@ -472,21 +464,19 @@ async function closeSatisfiedGoals(onlyPlayer: string | null = null): Promise<nu
 // Close anything whose report has since been written. Parent check-ins and
 // media prompts have no artifact to look for and are closed by hand.
 //
-// `onlyPlayer` (an app players.id) narrows the sweep to one player so the save
+// `onlyPlayer` (a crm_players.id) narrows the sweep to one player so the save
 // that writes a report can close its own reminder on the spot, instead of the
 // coach walking back to the list and finding it still sitting there until the
 // next hourly run. Null means every player — the cron's pass.
-async function closeSatisfied(onlyPlayer: string | null = null): Promise<number> {
+async function closeSatisfied(onlyPlayer: number | null = null): Promise<number> {
   const rows = (await sql`
     UPDATE coach_reminders cr
     SET status = 'done', done_at = now()
-    FROM players app
-    WHERE app.crm_player_id = cr.crm_player_id
-      AND cr.status = 'open'
-      AND (${onlyPlayer}::uuid IS NULL OR app.id = ${onlyPlayer}::uuid)
+    WHERE cr.status = 'open'
+      AND (${onlyPlayer}::int IS NULL OR cr.crm_player_id = ${onlyPlayer}::int)
       AND EXISTS (
         SELECT 1 FROM player_coaching_reports r
-        WHERE r.player_id = app.id
+        WHERE r.crm_player_id = cr.crm_player_id
           AND r.type = CASE cr.kind
                          WHEN 'mini_note' THEN 'blurb'
                          WHEN 'initial_report' THEN 'baseline'
@@ -504,13 +494,11 @@ async function closeSatisfiedData(): Promise<number> {
   const rows = (await sql`
     UPDATE coach_reminders cr
     SET status = 'done', done_at = now()
-    FROM players app
-    WHERE app.crm_player_id = cr.crm_player_id
-      AND cr.status = 'open'
+    WHERE cr.status = 'open'
       AND cr.kind = 'data_collection'
       AND EXISTS (
         SELECT 1 FROM player_tests t
-        WHERE t.player_id = app.id AND t.test_date >= cr.anchor_date
+        WHERE t.crm_player_id = cr.crm_player_id AND t.test_date >= cr.anchor_date
       )
     RETURNING cr.id
   `) as unknown as Array<{ id: string }>;
@@ -545,9 +533,14 @@ async function pruneOutOfProgram(): Promise<number> {
 // narrowed to one player, so the two can never disagree about what "done"
 // means. Tests are deliberately not included: that form saves several rows and
 // then recomputes, and closing mid-way would be a lie.
-export async function closeRemindersForPlayer(playerId: string): Promise<number> {
-  const reports = await closeSatisfied(playerId);
-  const goals = await closeSatisfiedGoals(playerId);
+// TEMP: accepts the old string ids until Task 9 narrows it to number.
+export async function closeRemindersForPlayer(
+  crmPlayerId: number | string
+): Promise<number> {
+  const id = typeof crmPlayerId === "number" ? crmPlayerId : parseCrmPlayerId(crmPlayerId);
+  if (id === null) return 0;
+  const reports = await closeSatisfied(id);
+  const goals = await closeSatisfiedGoals(id);
   return reports + goals;
 }
 

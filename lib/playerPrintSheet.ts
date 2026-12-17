@@ -8,7 +8,9 @@ import {
   PROGRESS_SUMMARY_FIELDS,
   toStringList,
 } from "@/lib/coachingReports";
-import { calculatePlayerBirthMeta } from "@/lib/playerAge";
+import { calculatePlayerBirthMeta, getBirthYearFromBirthdate } from "@/lib/playerAge";
+import { loadPlayer } from "@/lib/playerIdentity";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 import {
   mergeScoreHistory,
   requirementReadings,
@@ -237,34 +239,40 @@ function buildReport(row: {
   };
 }
 
+// TEMP: accepts the old string ids until Task 9 narrows it to number.
 export async function getPlayerSheetData(
-  playerId: string
+  crmPlayerId: number | string
 ): Promise<PlayerSheetData | null> {
-  const playerRows = (await sql`
-    SELECT
-      p.id, p.name, p.birthdate::text AS birthdate, p.birth_year,
-      p.team_level, p.location, p.shirt_size, p.primary_position,
-      p.secondary_position, p.dominant_foot, p.focus_areas,
-      p.profile_photo_url,
-      pa.name AS parent_name,
-      pa.secondary_parent_name,
-      pa.email AS parent_email,
-      pa.phone AS parent_phone
-    FROM players p
-    JOIN parents pa ON pa.id = p.parent_id
-    WHERE p.id = ${playerId}
-    LIMIT 1
-  `) as unknown as PlayerRow[];
+  const id = typeof crmPlayerId === "number" ? crmPlayerId : parseCrmPlayerId(crmPlayerId);
+  if (id === null) return null;
 
-  const player = playerRows[0];
-  if (!player) return null;
+  const identity = await loadPlayer(id);
+  if (!identity) return null;
+  const player: PlayerRow = {
+    id: String(identity.id),
+    name: identity.name,
+    birthdate: identity.birthdate,
+    birth_year: getBirthYearFromBirthdate(identity.birthdate),
+    team_level: identity.team,
+    location: identity.location,
+    shirt_size: identity.shirtSize,
+    primary_position: identity.position,
+    secondary_position: identity.secondaryPosition,
+    dominant_foot: identity.dominantFoot,
+    focus_areas: identity.focusAreas,
+    profile_photo_url: identity.photoUrl,
+    parent_name: identity.parent.name,
+    secondary_parent_name: identity.parent.secondaryName,
+    parent_email: identity.parent.email,
+    parent_phone: identity.parent.phone,
+  };
 
   const [rank, testRows, goalRows, reportRows] = await Promise.all([
-    getPlayerRank(playerId),
+    getPlayerRank(id),
     sql`
       SELECT test_name, test_date::text AS test_date, scores
       FROM player_tests
-      WHERE player_id = ${playerId}
+      WHERE crm_player_id = ${id}
       ORDER BY test_date ASC, created_at ASC
     ` as unknown as Promise<TestRow[]>,
     sql`
@@ -280,7 +288,7 @@ export async function getPlayerSheetData(
         ) AS steps
       FROM player_period_goals g
       LEFT JOIN player_goal_steps s ON s.period_goal_id = g.id
-      WHERE g.player_id = ${playerId}
+      WHERE g.crm_player_id = ${id}
       GROUP BY g.id
       ORDER BY g.end_date DESC, g.start_date DESC
       LIMIT 1
@@ -295,7 +303,7 @@ export async function getPlayerSheetData(
     sql`
       SELECT type, title, report_date::text AS report_date, content
       FROM player_coaching_reports
-      WHERE player_id = ${playerId} AND type IN ('progress', 'baseline')
+      WHERE crm_player_id = ${id} AND type IN ('progress', 'baseline')
       ORDER BY report_date DESC, created_at DESC
       LIMIT 1
     ` as unknown as Promise<

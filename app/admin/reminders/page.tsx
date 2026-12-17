@@ -37,8 +37,7 @@ export default async function RemindersPage({
     ? (coach as CoachSlug)
     : null;
 
-  // The app account is resolved here rather than stored on the reminder, so a
-  // player who gets an account later picks up a working link with no backfill.
+  // The kid's page is keyed on the CRM player id, so the link needs no account lookup.
   const rows = (await sql`
     SELECT
       cr.id,
@@ -48,12 +47,11 @@ export default async function RemindersPage({
       cr.anchor_date::text AS anchor_date,
       cr.created_at,
       pl.name,
-      app.id AS app_id,
+      pl.id::text AS app_id,
       p.name AS parent_name
     FROM coach_reminders cr
     JOIN crm_players pl ON pl.id = cr.crm_player_id
     LEFT JOIN crm_parents p ON p.id = pl.parent_id
-    LEFT JOIN players app ON app.crm_player_id = pl.id
     WHERE cr.status = 'open'
     ORDER BY cr.created_at ASC, cr.anchor_date ASC
   `) as unknown as Row[];

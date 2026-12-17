@@ -1,5 +1,6 @@
 import { sql } from "@/db";
-import { calculateAgeFromBirthdate } from "@/lib/playerAge";
+import { loadPlayer, listPlayerSessions } from "@/lib/playerIdentity";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 
 export type PlayerContextData = {
   player: {
@@ -38,28 +39,22 @@ export type PlayerContextData = {
   }>;
 };
 
+// TEMP: accepts the old string ids until Task 9 narrows it to number.
 export async function preparePlayerContext(
-  playerId: string
+  crmPlayerId: number | string
 ): Promise<PlayerContextData> {
+  const id = typeof crmPlayerId === "number" ? crmPlayerId : parseCrmPlayerId(crmPlayerId);
+  if (id === null) throw new Error("Player not found");
+
   // 1. Get player profile
-  const playerRows = await sql`
-    SELECT
-      id, name, birthdate::text as birthdate, team_level,
-      primary_position, secondary_position, dominant_foot,
-      shirt_size, location,
-      strengths, focus_areas, long_term_development_notes
-    FROM players
-    WHERE id = ${playerId}
-    LIMIT 1
-  `;
-  const player = playerRows[0];
-  const age = calculateAgeFromBirthdate(player.birthdate as string | null);
+  const player = await loadPlayer(id);
+  if (!player) throw new Error("Player not found");
 
   // 2. Get latest computed metrics
   const metricsRows = await sql`
     SELECT computed_at::text as computed_at, data
     FROM player_profiles
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${id}
     ORDER BY computed_at DESC
     LIMIT 1
   `;
@@ -74,43 +69,37 @@ export async function preparePlayerContext(
   const goalsRows = await sql`
     SELECT name, due_date::text as due_date, completed
     FROM player_goals
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${id}
     ORDER BY completed ASC, due_date ASC NULLS LAST
     LIMIT 20
   ` as unknown as Array<{ name: string; due_date: string | null; completed: boolean }>;
 
-  // 4. Get recent published sessions
-  const sessionsRows = await sql`
-    SELECT session_date::text as session_date, title, focus_areas, activities
-    FROM player_sessions
-    WHERE player_id = ${playerId} AND published = true
-    ORDER BY session_date DESC
-    LIMIT 10
-  ` as unknown as Array<{ session_date: string; title: string; focus_areas: string | null; activities: string | null }>;
+  // 4. Recent sessions from the CRM (the player_sessions write-ups are not carried)
+  const sessionsRows = await listPlayerSessions(id, 20);
 
   // 5. Get test history
   const testsRows = await sql`
     SELECT test_name, test_date::text as test_date, scores
     FROM player_tests
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${id}
     ORDER BY test_date DESC
     LIMIT 20
   ` as unknown as Array<{ test_name: string; test_date: string; scores: Record<string, unknown> }>;
 
   return {
     player: {
-      id: player.id,
+      id: String(player.id),
       name: player.name,
-      age,
-      teamLevel: player.team_level,
-      primaryPosition: player.primary_position,
-      secondaryPosition: player.secondary_position,
-      dominantFoot: player.dominant_foot,
-      shirtSize: player.shirt_size,
+      age: player.age,
+      teamLevel: player.team,
+      primaryPosition: player.position,
+      secondaryPosition: player.secondaryPosition,
+      dominantFoot: player.dominantFoot,
+      shirtSize: player.shirtSize,
       location: player.location,
       strengths: player.strengths,
-      focusAreas: player.focus_areas,
-      developmentNotes: player.long_term_development_notes,
+      focusAreas: player.focusAreas,
+      developmentNotes: player.notes,
     },
     latestMetrics,
     goals: goalsRows.map((g) => ({
@@ -119,10 +108,10 @@ export async function preparePlayerContext(
       completed: g.completed,
     })),
     recentSessions: sessionsRows.map((s) => ({
-      date: s.session_date,
-      title: s.title,
-      focusAreas: s.focus_areas,
-      activities: s.activities,
+      date: s.date,
+      title: s.title ?? (s.source === "first" ? "First session" : "Training session"),
+      focusAreas: null,
+      activities: null,
     })),
     testHistory: testsRows.map((t) => ({
       testName: t.test_name,

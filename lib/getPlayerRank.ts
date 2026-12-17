@@ -12,6 +12,7 @@ import {
   type NextRankChecklist,
 } from "@/lib/rankSystem";
 import { getPlayerSessionCount } from "@/lib/playerRankData";
+import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 
 export type Mission = {
   id: string;
@@ -44,28 +45,64 @@ export type PlayerRankSummary = {
   missions: Mission[];
 };
 
-async function getPlayerMissions(playerId: string): Promise<Mission[]> {
+async function getPlayerMissions(crmPlayerId: number): Promise<Mission[]> {
   const rows = (await sql`
     SELECT
-      id, player_id, target_rank, test_category, title, description,
+      id, crm_player_id::text AS player_id, target_rank, test_category, title, description,
       video_url, is_youtube, status, completed_at::text AS completed_at,
       created_at::text AS created_at, updated_at::text AS updated_at
     FROM player_missions
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${crmPlayerId}
     ORDER BY created_at DESC
   `) as unknown as Mission[];
   return rows;
 }
 
+function emptyRankSummary(): PlayerRankSummary {
+  const perTestResult: Record<string, TestRankResult> = {};
+  const per_test: Record<string, PerTestRank> = {};
+  for (const t of RANK_TESTS) {
+    const res = evaluateTest(t, {});
+    perTestResult[t] = res;
+    const def = RANK_BY_KEY[res.rank];
+    per_test[t] = {
+      rank: res.rank,
+      index: res.rankIndex,
+      color: def.color,
+      passed_by_rank: res.passedByRank,
+    };
+  }
+  const missionDoneByRank = missionDoneByRankFrom([]);
+  const overall = computeOverallRank({ perTest: perTestResult, sessionCount: 0, missionDoneByRank });
+  const latestScores = Object.fromEntries(RANK_TESTS.map((t) => [t, {}]));
+  return {
+    overall: { rank: overall.rank, index: overall.rankIndex, color: RANK_BY_KEY[overall.rank].color },
+    per_test,
+    session_count: 0,
+    mission_done_by_rank: missionDoneByRank,
+    next_checklist: nextRankChecklist({
+      currentRankIndex: overall.rankIndex,
+      perTest: perTestResult,
+      sessionCount: 0,
+      missionDoneByRank,
+      latestScores,
+    }),
+    missions: [],
+  };
+}
+
 // Computes the player's current rank live from the latest test of each type,
 // the session count, and completed coach missions.
+// TEMP: accepts the old string ids until Task 9 narrows it to number.
 export async function getPlayerRank(
-  playerId: string
+  crmPlayerId: number | string
 ): Promise<PlayerRankSummary> {
+  const id = typeof crmPlayerId === "number" ? crmPlayerId : parseCrmPlayerId(crmPlayerId);
+  if (id === null) return emptyRankSummary();
   const testRows = (await sql`
     SELECT test_name, scores, created_at
     FROM player_tests
-    WHERE player_id = ${playerId}
+    WHERE crm_player_id = ${id}
     ORDER BY test_date DESC, created_at DESC
   `) as unknown as Array<{
     test_name: string;
@@ -87,8 +124,8 @@ export async function getPlayerRank(
   }
 
   const [sessionCount, missions] = await Promise.all([
-    getPlayerSessionCount(playerId),
-    getPlayerMissions(playerId),
+    getPlayerSessionCount(id),
+    getPlayerMissions(id),
   ]);
 
   const perTestResult: Record<string, TestRankResult> = {};
