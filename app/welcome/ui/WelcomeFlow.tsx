@@ -15,6 +15,8 @@ export type WelcomePlayer = {
   secondaryPosition: string | null;
   dominantFoot: string | null;
   shirtSize: string | null;
+  team: string | null;
+  gender: string | null;
   location: string | null;
   photoUrl: string | null;
 };
@@ -205,6 +207,8 @@ type Draft = {
   secondaryPosition: string;
   dominantFoot: string;
   shirtSize: string;
+  team: string;
+  gender: string;
   location: string;
   photoUrl: string | null;
   uploading: boolean;
@@ -220,6 +224,8 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
       secondaryPosition: p.secondaryPosition ?? "",
       dominantFoot: p.dominantFoot ?? "",
       shirtSize: p.shirtSize ?? "",
+      team: p.team ?? "",
+      gender: p.gender ?? "",
       location: p.location ?? "",
       photoUrl: p.photoUrl,
       uploading: false,
@@ -258,6 +264,8 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
         secondaryPosition: d.secondaryPosition || null,
         dominantFoot: d.dominantFoot,
         shirtSize: d.shirtSize,
+        team: d.team,
+        gender: d.gender,
         location: d.location,
         photoUrl: d.photoUrl,
       })),
@@ -328,6 +336,30 @@ function PlayersStep({ players, onDone }: { players: WelcomePlayer[]; onDone: ()
                   {foot}
                 </option>
               ))}
+            </select>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-gray-700">Team / level (optional)</span>
+            <input
+              value={d.team}
+              onChange={(e) => patch(i, { team: e.target.value })}
+              placeholder="e.g. Rush SC 11B"
+              maxLength={100}
+              className={INPUT}
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-sm font-medium text-gray-700">Gender</span>
+            <select
+              value={d.gender}
+              onChange={(e) => patch(i, { gender: e.target.value })}
+              className={INPUT}
+            >
+              <option value="">Choose…</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
             </select>
           </label>
 

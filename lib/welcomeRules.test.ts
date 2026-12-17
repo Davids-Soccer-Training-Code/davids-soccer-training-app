@@ -27,6 +27,8 @@ test("a complete card is cleaned and trimmed", () => {
       dominantFoot: "Right",
       shirtSize: "Youth M",
       location: "Gilbert",
+      team: null,
+      gender: null,
       photoUrl: null,
     },
   });
@@ -41,6 +43,13 @@ test("shirt size and location are required", () => {
     ok: false,
     error: "Add a city for each player.",
   });
+});
+
+test("team and gender are optional and checked", () => {
+  const r = cleanWelcomePlayer({ ...good, team: " Rush 11B ", gender: "female" }, TODAY);
+  assert.equal(r.ok && r.value.team, "Rush 11B");
+  assert.equal(r.ok && r.value.gender, "female");
+  assert.equal(cleanWelcomePlayer({ ...good, gender: "girl" }, TODAY).ok, false);
 });
 
 test("shirt size and location have length limits", () => {

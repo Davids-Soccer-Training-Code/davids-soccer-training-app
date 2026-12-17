@@ -15,6 +15,8 @@ export type WelcomePlayerInput = {
   dominantFoot: string;
   shirtSize: string;
   location: string;
+  team: string | null;
+  gender: string | null;
   photoUrl: string | null;
 };
 
@@ -57,6 +59,13 @@ export function cleanWelcomePlayer(
   }
 
   // Required because the kid's profile counts them as missing otherwise.
+  const team = text(r.team);
+  if (team.length > 100) return { ok: false, error: "Team can be up to 100 characters." };
+  const gender = text(r.gender);
+  if (gender && gender !== "male" && gender !== "female") {
+    return { ok: false, error: "Pick male or female." };
+  }
+
   const shirtSize = text(r.shirtSize);
   if (!shirtSize) return { ok: false, error: "Add a shirt size for each player." };
   if (shirtSize.length > MAX_SHIRT_SIZE_LENGTH) {
@@ -95,6 +104,8 @@ export function cleanWelcomePlayer(
       dominantFoot,
       shirtSize,
       location,
+      team: team || null,
+      gender: gender || null,
       photoUrl,
     },
   };

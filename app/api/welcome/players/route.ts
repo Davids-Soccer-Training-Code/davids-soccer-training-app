@@ -58,6 +58,14 @@ export async function POST(req: NextRequest) {
   }
 
   for (const p of cleaned) {
+    // Team and gender: a blank leaves the CRM value alone.
+    await sql`
+      UPDATE crm_players
+      SET team = COALESCE(${p.team}, team),
+          gender = COALESCE(${p.gender}, gender),
+          updated_at = now()
+      WHERE id = ${p.crmPlayerId}
+    `;
     // A blank birthday leaves the CRM value alone.
     if (p.birthdate) {
       const age = calculateAgeFromBirthdate(p.birthdate);
