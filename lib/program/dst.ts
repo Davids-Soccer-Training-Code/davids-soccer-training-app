@@ -15,7 +15,12 @@ const loadDstCached = cache(async (playerId: number, packageType: string | undef
   if (packageType === "complete_player_program") {
     state = await getDstState(playerId);
     // Only when the GET succeeded; ensureDstCode remembers attempts so renders don't repeat the POST.
-    if (state && !state.link && !state.code) newCode = await ensureDstCode(playerId);
+    if (state && !state.link && !state.code) {
+      const r = await ensureDstCode(playerId);
+      // DST Online says the player is linked: our cached state was stale, use the fresh one.
+      if (r.linkedState) state = r.linkedState;
+      else newCode = r.code;
+    }
   }
   return resolveDst(packageType, state, newCode);
 });

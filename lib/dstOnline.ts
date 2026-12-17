@@ -67,30 +67,40 @@ export async function getDstState(crmPlayerId: number): Promise<DstState | null>
 }
 
 const CODE_TTL_MS = 60_000;
-const codeAttempts = new Map<number, { code: string | null; at: number }>();
+type CodeAttempt = { code: string | null; linkedState: DstState | null; at: number };
+const codeAttempts = new Map<number, CodeAttempt>();
+
+export type DstCodeResult = { code: string | null; linkedState: DstState | null };
 
 /**
  * Asks DST Online to create (or return) the player's open code. Returns the code, or null if the
- * player is already linked or the call failed. At most one POST per player per minute: the result,
- * failures included, is remembered in-process.
+ * call failed. If DST Online says the player is already linked (our cached state was stale, e.g.
+ * just after a family redeemed), fetches the current state once, uncached, and returns it as
+ * linkedState. At most one POST per player per minute: the result, failures included, is
+ * remembered in-process.
  */
-export async function ensureDstCode(crmPlayerId: number): Promise<string | null> {
+export async function ensureDstCode(crmPlayerId: number): Promise<DstCodeResult> {
   const now = Date.now();
   const prev = codeAttempts.get(crmPlayerId);
-  if (prev && now - prev.at < CODE_TTL_MS) return prev.code;
+  if (prev && now - prev.at < CODE_TTL_MS) return { code: prev.code, linkedState: prev.linkedState };
 
   let code: string | null = null;
+  let linkedState: DstState | null = null;
   const res = await call(`/players/${crmPlayerId}/code`, { method: "POST", cache: "no-store" }, 2000);
   if (res?.ok) {
     const j: unknown = await res.json().catch(() => null);
-    if (typeof j === "object" && j !== null && (j as { linked?: unknown }).linked === false) {
+    const linked = typeof j === "object" && j !== null ? (j as { linked?: unknown }).linked : undefined;
+    if (linked === false) {
       const c = (j as { code?: unknown }).code;
       if (typeof c === "string" && c) code = c;
+    } else if (linked === true) {
+      const fresh = await call(`/players/${crmPlayerId}`, { cache: "no-store" }, 2000);
+      linkedState = fresh?.ok ? parseDstState(await fresh.json().catch(() => null)) : null;
     }
   }
   for (const [k, v] of codeAttempts) if (now - v.at >= CODE_TTL_MS) codeAttempts.delete(k);
-  codeAttempts.set(crmPlayerId, { code, at: now });
-  return code;
+  codeAttempts.set(crmPlayerId, { code, linkedState, at: now });
+  return { code, linkedState };
 }
 
 /** Lets the next render ask DST Online for a code again (used by "Check connection"). */
