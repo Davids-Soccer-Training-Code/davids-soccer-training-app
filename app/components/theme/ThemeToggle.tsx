@@ -45,9 +45,9 @@ export function ThemeToggle() {
         aria-label="Dark mode"
         onClick={toggle}
         disabled={dark === null}
-        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${
-          dark ? "bg-emerald-600" : "bg-gray-300"
-        }`}
+        className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition"
+        // Inline so scoped resets (the program kit's `.dst button`) can't clear it.
+        style={{ backgroundColor: dark ? "#059669" : "#9ca3af" }}
       >
         <span
           className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${

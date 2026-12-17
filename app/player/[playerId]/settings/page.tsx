@@ -31,7 +31,22 @@ export default async function PlayerSettingsPage(props: {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 15 }}>
+      <PlayerEditor
+        player={{
+          id: String(player.id),
+          name: player.name,
+          team: player.team,
+          gender: player.gender,
+          birthdate: player.birthdate,
+          position: player.position,
+          secondary_position: player.secondaryPosition,
+          dominant_foot: player.dominantFoot,
+          photo_url: player.photoUrl,
+          shirt_size: player.shirtSize,
+          location: player.location,
+        }}
+      />
+      <div className="card" style={{ marginTop: 24, marginBottom: 15 }}>
         <SectionHead title="Program details" />
         <div className="row spread" style={{ padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
           <span>Program</span>
@@ -73,21 +88,6 @@ export default async function PlayerSettingsPage(props: {
         <ThemeToggle />
       </div>
 
-      <PlayerEditor
-        player={{
-          id: String(player.id),
-          name: player.name,
-          team: player.team,
-          gender: player.gender,
-          birthdate: player.birthdate,
-          position: player.position,
-          secondary_position: player.secondaryPosition,
-          dominant_foot: player.dominantFoot,
-          photo_url: player.photoUrl,
-          shirt_size: player.shirtSize,
-          location: player.location,
-        }}
-      />
     </div>
   );
 }
