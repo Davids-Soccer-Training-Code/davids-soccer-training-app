@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 
+import type { DstSnapshot } from "@/lib/dstOnlineParse";
 import type { ProgramSnapshot } from "@/lib/program/data";
 
 import { FilmTab } from "./FilmTab";
@@ -35,10 +36,12 @@ const isTab = (v: string | null): v is Tab => (TABS as readonly string[]).includ
 export function AdminPlayerShell({
   player,
   snapshot,
+  dst,
   crmContactUrl,
 }: {
   player: AdminPlayer;
   snapshot: ProgramSnapshot;
+  dst: DstSnapshot;
   crmContactUrl: string;
 }) {
   const params = useSearchParams();
@@ -93,7 +96,7 @@ export function AdminPlayerShell({
         ))}
       </nav>
 
-      {tab === "overview" && <OverviewTab playerId={player.id} snapshot={snapshot} />}
+      {tab === "overview" && <OverviewTab playerId={player.id} snapshot={snapshot} dst={dst} />}
       {tab === "tests" && <TestsTab playerId={player.id} tests={snapshot.tests} todayLocal={snapshot.todayLocal} />}
       {tab === "reports" && (
         <ReportsTab

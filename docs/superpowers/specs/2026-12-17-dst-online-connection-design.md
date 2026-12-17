@@ -84,10 +84,10 @@ Every route checks `Authorization: Bearer <DST_PARTNER_SECRET>` with a constant-
     "course": { "title": "The Complete Player Program", "url": "https://online.davidssoccertraining.com/app/courses/complete-player-program", "totalLessons": 12 },
     "lessons": [ { "number": 1, "title": "Know Yourself as a Player", "completedAt": "2026-12-18T01:15:00Z" } ],
     "nextLesson": { "number": 2, "title": "…" } | null,
-    "certificate": { "serial": "…", "issuedAt": "…", "url": "https://online.davidssoccertraining.com/certificates/…" } | null
+    "certificate": { "serial": "…", "issuedAt": "…", "url": "https://online.davidssoccertraining.com/verify/…" } | null
   }
   ```
-  `lessons` lists completed lessons only (from `dst_lesson_progress` for the linked account); titles from `COMPLETE_PLAYER_CURRICULUM`. The email is masked (first two characters, then `***`, then the domain).
+  `lessons` lists completed lessons only (from `dst_lesson_progress` for the linked account); titles from `COMPLETE_PLAYER_CURRICULUM`. The email is masked (first two characters, or just the first when the local part is two or fewer, then `***`, then the domain).
 - `DELETE /api/partner/players/{appPlayerId}/link` — set `unlinked_at` on the active link and revoke any open code. The account keeps its enrollment. 204.
 
 ## App changes
@@ -117,6 +117,8 @@ The last item, "DST Online", becomes a button-style internal link to `/player/[i
 - **DST Online unreachable:** the error line; the rest of the app page renders.
 
 ### Elsewhere
+
+The DST lookup lives in its own cached loader (`lib/program/dst.ts`, `loadDstFor`), not in `loadProgram`, and is used only by the dashboard, the calendar page, the `/online` page and the admin Overview tab. The player layout, film API and other pages never wait on DST Online. Failed GETs are remembered in-process for 30s per player; "Check connection" clears that memory.
 
 - **Dashboard:** the DST Online card shows "Lesson n of 12" and the next lesson when linked; otherwise "Get your code" linking to the new page.
 - **Calendar:** each completed lesson becomes an event, kind `online`, colour teal (new legend entry "DST Online"), title "DST Online · Lesson n", detail = lesson title. `rules.ts` `EventKind` and `buildCalendar` gain the kind; date = the Arizona date of `completedAt`.

@@ -3,6 +3,7 @@ import { ChevronRight, AlertCircle } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { loadProgramFor } from "@/lib/program/data";
+import { loadDstFor, withOnlineEvents } from "@/lib/program/dst";
 import { changeFromBaseline, formatScore, type ReportKind } from "@/lib/program/rules";
 import { Calendar } from "@/app/ui/program/Calendar";
 import { Icon } from "@/app/ui/program/Icon";
@@ -25,7 +26,9 @@ export default async function PlayerDashboardPage(props: {
   const { player } = await requirePlayerPage(playerId);
 
   const snap = await loadProgramFor(player);
-  const { pkg, sessions, tests, reports, events, focus, filmUsed, filmAllowance } = snap;
+  const dst = await loadDstFor(player, snap.pkg?.packageType);
+  const { pkg, sessions, tests, reports, focus, filmUsed, filmAllowance } = snap;
+  const events = withOnlineEvents(snap.events, dst);
   const today = snap.todayLocal;
 
   const missingFields = [
@@ -297,23 +300,23 @@ export default async function PlayerDashboardPage(props: {
 
           <section className="card online-card">
             <SectionHead title="DST Online" sub="Your at-home development course" />
-            {snap.dst.status === "ok" && snap.dst.state.link ? (
+            {dst.status === "ok" && dst.state.link ? (
               <>
                 <p className="subtle" style={{ marginBottom: 9 }}>
-                  Lesson {snap.dst.state.lessons.length} of {snap.dst.state.course.totalLessons}
-                  {snap.dst.state.nextLesson
-                    ? ` · Next: ${snap.dst.state.nextLesson.title}`
+                  Lesson {dst.state.lessons.length} of {dst.state.course.totalLessons}
+                  {dst.state.nextLesson
+                    ? ` · Next: ${dst.state.nextLesson.title}`
                     : " · All lessons done"}
                 </p>
                 <Link className="btn ghost" href={`${base}/online`}>
                   Open DST Online <Icon name="ArrowUpRight" size={14} />
                 </Link>
               </>
-            ) : snap.dst.status === "ok" ? (
+            ) : dst.status === "ok" ? (
               <Link className="btn ghost" href={`${base}/online`}>
                 Get your DST Online code <Icon name="ArrowUpRight" size={14} />
               </Link>
-            ) : snap.dst.status === "unreachable" ? (
+            ) : dst.status === "unreachable" ? (
               <p className="subtle">Couldn&apos;t reach DST Online right now.</p>
             ) : (
               <Link className="btn ghost" href={`${base}/online`}>

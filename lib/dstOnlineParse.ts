@@ -81,3 +81,12 @@ export function resolveDst(packageType: string | undefined, state: DstState | nu
   if (code && !state.link && !state.code) return { status: "ok", state: { ...state, code } };
   return { status: "ok", state };
 }
+
+/** Completed DST Online lessons as dated calendar inputs (Arizona dates; undated ones are skipped). */
+export function onlineLessonDates(dst: DstSnapshot): { number: number; title: string; date: string }[] {
+  if (dst.status !== "ok") return [];
+  return dst.state.lessons.flatMap((l) => {
+    const date = arizonaDate(l.completedAt);
+    return date ? [{ number: l.number, title: l.title, date }] : [];
+  });
+}

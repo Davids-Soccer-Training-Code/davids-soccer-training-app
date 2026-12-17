@@ -6,14 +6,14 @@ import { useRouter } from "next/navigation";
 import { EventRow, Ring, SectionHead, shortDate } from "@/app/ui/program/bits";
 import { Icon } from "@/app/ui/program/Icon";
 import type { ProgramSnapshot } from "@/lib/program/data";
-import { arizonaDate } from "@/lib/dstOnlineParse";
+import { arizonaDate, type DstSnapshot } from "@/lib/dstOnlineParse";
 import type { EventKind } from "@/lib/program/rules";
 
 import { adminFetch } from "./adminFetch";
 
 const TAB_FOR: Partial<Record<EventKind, string>> = { test: "tests", report: "reports", film: "film" };
 
-export function OverviewTab({ playerId, snapshot }: { playerId: string; snapshot: ProgramSnapshot }) {
+export function OverviewTab({ playerId, snapshot, dst }: { playerId: string; snapshot: ProgramSnapshot; dst: DstSnapshot }) {
   const { pkg, events, todayLocal, focus, filmUsed, filmAllowance } = snapshot;
   const upcoming = events.filter((e) => e.date >= todayLocal && e.status === "Scheduled").slice(0, 5);
   const recent = events
@@ -55,7 +55,7 @@ export function OverviewTab({ playerId, snapshot }: { playerId: string; snapshot
 
       <FocusEditor playerId={playerId} focus={focus} />
 
-      <DstCard playerId={playerId} dst={snapshot.dst} />
+      <DstCard playerId={playerId} dst={dst} />
 
       <div className="columns">
         <section className="card">
@@ -157,7 +157,7 @@ function dateLabel(iso: string): string {
   return `${mon.charAt(0)}${mon.slice(1).toLowerCase()} ${day}`;
 }
 
-function DstCard({ playerId, dst }: { playerId: string; dst: ProgramSnapshot["dst"] }) {
+function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

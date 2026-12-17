@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arizonaDate, parseDstState, resolveDst } from "./dstOnlineParse";
+import { arizonaDate, onlineLessonDates, parseDstState, resolveDst } from "./dstOnlineParse";
 
 const valid = () => ({
   link: { email: "pa***@gmail.com", linkedAt: "2026-12-01T10:00:00Z" },
@@ -61,4 +61,11 @@ test("resolveDst decides the snapshot branch", () => {
   assert.deepEqual(resolveDst("complete_player_program", st, "CPP-7KQ4-M9XA"), { status: "ok", state: { ...st, code: "CPP-7KQ4-M9XA" } });
   const linked = parseDstState(valid())!;
   assert.deepEqual(resolveDst("complete_player_program", linked, "CPP-7KQ4-M9XA"), { status: "ok", state: linked });
+});
+
+test("onlineLessonDates maps completed lessons to Arizona dates", () => {
+  const st = parseDstState(valid())!;
+  assert.deepEqual(onlineLessonDates({ status: "ok", state: st }), [{ number: 1, title: "Intro", date: "2026-12-17" }]);
+  assert.deepEqual(onlineLessonDates({ status: "unreachable" }), []);
+  assert.deepEqual(onlineLessonDates({ status: "not_eligible" }), []);
 });

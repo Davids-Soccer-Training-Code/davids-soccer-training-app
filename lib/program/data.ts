@@ -2,8 +2,6 @@ import "server-only";
 import { cache } from "react";
 
 import { sql } from "@/db";
-import { ensureDstCode, getDstState } from "@/lib/dstOnline";
-import { arizonaDate, resolveDst, type DstState } from "@/lib/dstOnlineParse";
 import {
   buildCalendar, coachDisplayName, numberSessions, packageUsage, pickPackage, programFor,
   type CalendarEvent, type Direction, type NumberedSession, type PackageRow, type PlayerSessionRow,
@@ -32,7 +30,6 @@ export type ProgramSnapshot = {
   filmUsed: number;
   focus: { text: string; updatedDate: string } | null;
   events: CalendarEvent[];
-  dst: { status: "not_eligible" } | { status: "unreachable" } | { status: "ok"; state: DstState };
   todayLocal: string;
 };
 
@@ -192,33 +189,18 @@ export async function loadProgram(player: Player): Promise<ProgramSnapshot> {
   const focusRow = (focusRows as unknown as Array<{ focus: string; d: string }>)[0];
   const focus = focusRow ? { text: focusRow.focus, updatedDate: focusRow.d } : null;
 
-  let dstState: DstState | null = null;
-  let newCode: string | null = null;
-  if (pkg?.packageType === "complete_player_program") {
-    dstState = await getDstState(player.id);
-    // Only when the GET succeeded; ensureDstCode remembers attempts so renders don't repeat the POST.
-    if (dstState && !dstState.link && !dstState.code) newCode = await ensureDstCode(player.id);
-  }
-  const dst: ProgramSnapshot["dst"] = resolveDst(pkg?.packageType, dstState, newCode);
-  const online = dst.status === "ok"
-    ? dst.state.lessons.flatMap((l) => {
-        const date = arizonaDate(l.completedAt);
-        return date ? [{ number: l.number, title: l.title, date }] : [];
-      })
-    : [];
-
   const events = buildCalendar({
     sessions,
     testDays,
     reports: reports.map((r) => ({ id: r.id, type: r.type, title: r.title, date: r.date })),
     film: film.map((f) => ({ id: f.id, title: f.title, submittedDate: f.submittedDate, reviewedDate: f.reviewedDate, number: f.number })),
-    online,
+    online: [], // DST Online lessons are merged in by pages that load them (see lib/program/dst.ts)
   });
 
   return {
     pkg, sessions, tests, reports, film,
     filmAllowance: pkg?.config?.filmReviews ?? 0,
-    filmUsed, focus, events, dst,
+    filmUsed, focus, events,
     todayLocal: (todayRows as unknown as Array<{ today: string }>)[0].today,
   };
 }

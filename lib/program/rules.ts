@@ -185,11 +185,18 @@ export function buildCalendar(input: CalendarInput): CalendarEvent[] {
       });
     }
   }
-  for (const o of input.online) {
-    out.push({
-      id: `online-${o.number}`, date: o.date, time: null, kind: "online", title: `DST Online · Lesson ${o.number}`,
-      fullTitle: `DST Online · Lesson ${o.number}: ${o.title}`, status: "Completed", detail: o.title,
-    });
-  }
-  return out.sort((a, b) => (a.date === b.date ? KIND_ORDER[a.kind] - KIND_ORDER[b.kind] : a.date < b.date ? -1 : 1));
+  out.push(...onlineCalendarEvents(input.online));
+  return sortCalendar(out);
+}
+
+/** DST Online lesson completions as calendar events (unsorted). */
+export function onlineCalendarEvents(online: CalendarInput["online"]): CalendarEvent[] {
+  return online.map((o) => ({
+    id: `online-${o.number}`, date: o.date, time: null, kind: "online" as const, title: `DST Online · Lesson ${o.number}`,
+    fullTitle: `DST Online · Lesson ${o.number}: ${o.title}`, status: "Completed", detail: o.title,
+  }));
+}
+
+export function sortCalendar(events: CalendarEvent[]): CalendarEvent[] {
+  return [...events].sort((a, b) => (a.date === b.date ? KIND_ORDER[a.kind] - KIND_ORDER[b.kind] : a.date < b.date ? -1 : 1));
 }

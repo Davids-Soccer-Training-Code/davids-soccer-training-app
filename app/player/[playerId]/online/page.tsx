@@ -1,5 +1,6 @@
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { loadProgramFor } from "@/lib/program/data";
+import { loadDstFor } from "@/lib/program/dst";
 import { arizonaDate } from "@/lib/dstOnlineParse";
 import { Icon } from "@/app/ui/program/Icon";
 import { PageTop, SectionHead, shortDate } from "@/app/ui/program/bits";
@@ -21,7 +22,7 @@ export default async function PlayerOnlinePage(props: {
   const { player } = await requirePlayerPage(playerId);
   const snap = await loadProgramFor(player);
   const baseUrl = (process.env.DST_ONLINE_URL || DEFAULT_URL).replace(/\/$/, "");
-  const dst = snap.dst;
+  const dst = await loadDstFor(player, snap.pkg?.packageType);
 
   return (
     <div>
@@ -61,6 +62,10 @@ export default async function PlayerOnlinePage(props: {
         const done = new Map(s.lessons.map((l) => [l.number, l]));
         const nextNumber = s.nextLesson?.number ?? null;
         const since = dateLabel(link.linkedAt);
+        const last = s.lessons.reduce<string | null>(
+          (m, l) => (!m || l.completedAt > m ? l.completedAt : m),
+          null,
+        );
         return (
           <>
             <section className="card" style={{ marginBottom: 15 }}>
@@ -103,7 +108,9 @@ export default async function PlayerOnlinePage(props: {
                       ? `All ${total} lessons done`
                       : null}
                 </span>
-                <span className="subtle">{s.lessons.length} of {total} done</span>
+                <span className="subtle">
+                  {s.lessons.length} of {total} done{last ? ` · Last activity ${dateLabel(last)}` : ""}
+                </span>
               </div>
             </section>
 

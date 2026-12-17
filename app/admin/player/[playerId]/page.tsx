@@ -8,6 +8,7 @@ import { CRM_BASE_URL } from "@/lib/crmBridge";
 import { loadPlayer } from "@/lib/playerIdentity";
 import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 import { loadProgram } from "@/lib/program/data";
+import { loadDstFor, withOnlineEvents } from "@/lib/program/dst";
 import { requireStaffPage } from "@/lib/requireStaff";
 
 import { AdminPlayerShell, type AdminPlayer } from "./ui/AdminPlayerShell";
@@ -24,7 +25,9 @@ export default async function AdminPlayerPage(props: {
   const player = await loadPlayer(crmPlayerId);
   if (!player) notFound();
 
-  const snapshot = await loadProgram(player);
+  const program = await loadProgram(player);
+  const dst = await loadDstFor(player, program.pkg?.packageType);
+  const snapshot = { ...program, events: withOnlineEvents(program.events, dst) };
   const crmContactUrl = `${CRM_BASE_URL}/contacts/${player.parentId}`;
 
   // Only what the tabs need, as plain data (no parent contact details).
@@ -85,7 +88,7 @@ export default async function AdminPlayerPage(props: {
         </div>
 
         <Suspense fallback={null}>
-          <AdminPlayerShell player={info} snapshot={snapshot} crmContactUrl={crmContactUrl} />
+          <AdminPlayerShell player={info} snapshot={snapshot} dst={dst} crmContactUrl={crmContactUrl} />
         </Suspense>
       </div>
     </div>
