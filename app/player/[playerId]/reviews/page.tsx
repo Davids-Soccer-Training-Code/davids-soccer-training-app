@@ -2,7 +2,7 @@ import { requirePlayerPage } from "@/lib/requirePlayer";
 import { loadProgramFor, type ReportRow } from "@/lib/program/data";
 import { Icon } from "@/app/ui/program/Icon";
 import { PageTop, Pill, SectionHead } from "@/app/ui/program/bits";
-import { type ReportKind } from "@/lib/program/rules";
+import { type MilestoneKind } from "@/lib/program/rules";
 import { PROGRESS_SKILLS, PROGRESS_SUMMARY_FIELDS, toStringList } from "@/lib/coachingReports";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -13,7 +13,7 @@ function longDate(iso: string): string {
   return `${MONTHS[(m || 1) - 1] ?? ""} ${d || 0}, ${y}`;
 }
 
-const MILESTONES: { type: ReportKind; title: string; blurb: string }[] = [
+const MILESTONES: { type: MilestoneKind; title: string; blurb: string }[] = [
   {
     type: "baseline",
     title: "Initial Development Review",
@@ -23,7 +23,7 @@ const MILESTONES: { type: ReportKind; title: string; blurb: string }[] = [
     type: "progress",
     title: "Midterm Development Review",
     blurb:
-      "Compare test results to the baseline, identify the biggest areas of development and adjust focus for the remaining six sessions.",
+      "Compare test results to the baseline, identify the biggest areas of development and adjust focus for the rest of the program.",
   },
   {
     type: "final",
@@ -142,8 +142,26 @@ export default async function PlayerReviewsPage(props: {
   const coach = snap.pkg?.coach ?? "Your coach";
 
   const newestFirst = [...snap.reports].sort((a, b) => b.date.localeCompare(a.date));
-  const items = MILESTONES.map((m) => ({ ...m, report: newestFirst.find((r) => r.type === m.type) }));
-  const written = items.filter((i) => i.report).length;
+  const planned = snap.pkg?.config?.reviews ?? [];
+  const onProgram = Boolean(snap.pkg?.config);
+  // The program's milestones (written or still to come), then any other review the coach wrote.
+  const items = [
+    ...MILESTONES.filter((m) => planned.includes(m.type)).map((m) => ({
+      key: m.type as string,
+      title: m.title,
+      blurb: m.blurb,
+      report: newestFirst.find((r) => r.type === m.type),
+    })),
+    ...newestFirst
+      .filter((r) => onProgram && r.type !== "blurb" && !planned.includes(r.type as MilestoneKind))
+      .map((r) => ({
+        key: r.id,
+        title: MILESTONES.find((m) => m.type === r.type)?.title ?? r.title,
+        blurb: "",
+        report: r as ReportRow | undefined,
+      })),
+  ];
+  const written = planned.filter((t) => newestFirst.some((r) => r.type === t)).length;
   const notes = newestFirst
     .filter((r) => r.type === "blurb")
     .map((r) => ({ id: r.id, date: r.date, paras: paragraphs(r.content?.text) }))
@@ -156,20 +174,25 @@ export default async function PlayerReviewsPage(props: {
         sub="A clear record of your progress, coach observations and next steps."
       />
 
-      <section className="card row spread" style={{ marginBottom: 15 }}>
-        <div>
-          <h2>Review milestones</h2>
-          <div className="subtle">{written} of 3 development reviews completed</div>
-        </div>
-        <div className="bar" style={{ width: "36%" }}>
-          <span style={{ width: `${(written / 3) * 100}%` }} />
-        </div>
-        <Pill tone={written === 3 ? "green" : "blue"}>{written === 3 ? "Complete" : "In progress"}</Pill>
-      </section>
-
+      {onProgram && (
+        <>
+        <section className="card row spread" style={{ marginBottom: 15 }}>
+          <div>
+            <h2>Review milestones</h2>
+            <div className="subtle">
+              {written} of {planned.length} development reviews completed
+            </div>
+          </div>
+          <div className="bar" style={{ width: "36%" }}>
+            <span style={{ width: `${planned.length ? (written / planned.length) * 100 : 0}%` }} />
+          </div>
+          <Pill tone={written === planned.length ? "green" : "blue"}>
+            {written === planned.length ? "Complete" : "In progress"}
+          </Pill>
+        </section>
       <div className="review-timeline">
-        {items.map(({ type, title, blurb, report }) => (
-          <div key={type} className="review-item">
+        {items.map(({ key, title, blurb, report }) => (
+          <div key={key} className="review-item">
             <div className={report ? "review-dot" : "review-dot muted"}>
               <Icon name={report ? "Check" : "ClipboardList"} />
             </div>
@@ -190,8 +213,10 @@ export default async function PlayerReviewsPage(props: {
           </div>
         ))}
       </div>
+        </>
+      )}
 
-      <section className="card" style={{ marginTop: 15 }}>
+      <section className="card" style={{ marginTop: onProgram ? 15 : 0 }}>
         <SectionHead title="Session notes" sub="Feedback from your private training sessions" />
         {notes.length === 0 ? (
           <div className="subtle">Session notes from your coach will show here.</div>

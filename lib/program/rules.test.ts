@@ -11,11 +11,15 @@ const s = (o: Partial<PlayerSessionRow>): PlayerSessionRow => ({
   localTime: "4:00 PM", isPast: true, title: null, location: null, ...o,
 });
 
-test("programFor maps package types to film allowance", () => {
-  assert.deepEqual(programFor("6_week_1x"), { name: "6-Week Program", filmReviews: 0 });
-  assert.deepEqual(programFor("6_week_2x"), { name: "6-Week Program", filmReviews: 0 });
-  assert.deepEqual(programFor("12_week_2x"), { name: "12-Week Program", filmReviews: 1 });
-  assert.deepEqual(programFor("complete_player_program"), { name: "The Complete Player Program", filmReviews: 2 });
+test("programFor maps package types to film allowance and review milestones", () => {
+  const short = ["baseline", "final"];
+  const full = ["baseline", "progress", "final"];
+  assert.deepEqual(programFor("6_week_1x"), { name: "6-Week Program", filmReviews: 0, reviews: short });
+  assert.deepEqual(programFor("6_week_2x"), { name: "6-Week Program", filmReviews: 0, reviews: short });
+  assert.deepEqual(programFor("12_week_2x"), { name: "12-Week Program", filmReviews: 1, reviews: full });
+  assert.deepEqual(programFor("complete_player_program"), {
+    name: "The Complete Player Program", filmReviews: 2, reviews: full,
+  });
   assert.equal(programFor("4_sessions"), null);
   assert.equal(programFor(null), null);
 });

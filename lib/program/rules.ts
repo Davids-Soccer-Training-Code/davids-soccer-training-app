@@ -1,12 +1,19 @@
 // Pure program rules. No DB access, so everything here is unit tested.
 
-export type ProgramConfig = { name: string; filmReviews: number };
+/** The development reviews a program promises, in order. 6-week programs skip the midterm. */
+export type MilestoneKind = "baseline" | "progress" | "final";
+
+export type ProgramConfig = { name: string; filmReviews: number; reviews: MilestoneKind[] };
+
+const SHORT_REVIEWS: MilestoneKind[] = ["baseline", "final"];
+const FULL_REVIEWS: MilestoneKind[] = ["baseline", "progress", "final"];
 
 export function programFor(packageType: string | null): ProgramConfig | null {
   if (!packageType) return null;
-  if (packageType === "complete_player_program") return { name: "The Complete Player Program", filmReviews: 2 };
-  if (packageType.startsWith("12_week_")) return { name: "12-Week Program", filmReviews: 1 };
-  if (packageType.startsWith("6_week_")) return { name: "6-Week Program", filmReviews: 0 };
+  if (packageType === "complete_player_program")
+    return { name: "The Complete Player Program", filmReviews: 2, reviews: [...FULL_REVIEWS] };
+  if (packageType.startsWith("12_week_")) return { name: "12-Week Program", filmReviews: 1, reviews: [...FULL_REVIEWS] };
+  if (packageType.startsWith("6_week_")) return { name: "6-Week Program", filmReviews: 0, reviews: [...SHORT_REVIEWS] };
   return null;
 }
 

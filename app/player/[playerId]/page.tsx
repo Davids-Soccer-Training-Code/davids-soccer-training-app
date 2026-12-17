@@ -5,7 +5,7 @@ import { ChevronRight, AlertCircle } from "lucide-react";
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { loadProgramFor } from "@/lib/program/data";
 import { loadDstFor, withOnlineEvents } from "@/lib/program/dst";
-import { changeFromBaseline, formatScore, type ReportKind } from "@/lib/program/rules";
+import { changeFromBaseline, formatScore, type MilestoneKind } from "@/lib/program/rules";
 import { Calendar } from "@/app/ui/program/Calendar";
 import { Icon } from "@/app/ui/program/Icon";
 import { EventRow, PageTop, SectionHead, Stat, Ring } from "@/app/ui/program/bits";
@@ -18,7 +18,11 @@ function formatDate(d: string) {
   });
 }
 
-const MILESTONES: ReportKind[] = ["baseline", "progress", "final"];
+const NEXT_LABEL: Record<MilestoneKind, string> = {
+  baseline: "Initial review next",
+  progress: "Midterm review next",
+  final: "Final review next",
+};
 
 export default async function PlayerDashboardPage(props: {
   params: Promise<{ playerId: string }>;
@@ -49,16 +53,11 @@ export default async function PlayerDashboardPage(props: {
   const pastSessions = sessions.filter((x) => x.isPast);
   const lastSession = pastSessions.map((x) => x.localDate).sort().at(-1) ?? null;
 
-  const written = new Set(reports.filter((r) => MILESTONES.includes(r.type)).map((r) => r.type));
-  const reviewsDone = written.size;
-  const reviewCaption =
-    reviewsDone >= 3
-      ? "All reviews written"
-      : !written.has("baseline")
-        ? "Initial review next"
-        : !written.has("progress")
-          ? "Midterm review next"
-          : "Final review next";
+  const milestones = pkg?.config?.reviews ?? [];
+  const written = new Set<string>(reports.map((r) => r.type));
+  const reviewsDone = milestones.filter((m) => written.has(m)).length;
+  const nextMilestone = milestones.find((m) => !written.has(m));
+  const reviewCaption = nextMilestone ? NEXT_LABEL[nextMilestone] : "All reviews written";
 
   const upcoming = events
     .filter((e) => e.status === "Scheduled")
@@ -192,21 +191,9 @@ export default async function PlayerDashboardPage(props: {
               icon={<Icon name="ClipboardList" />}
               tone="purple"
               label="Development reviews"
-              value={`${reviewsDone} / 3`}
-              percent={(reviewsDone / 3) * 100}
+              value={`${reviewsDone} / ${milestones.length}`}
+              percent={milestones.length ? (reviewsDone / milestones.length) * 100 : 0}
               caption={reviewCaption}
-            />,
-          );
-        } else if (reports.length > 0) {
-          cards.push(
-            <Stat
-              key="reviews"
-              icon={<Icon name="ClipboardList" />}
-              tone="purple"
-              label="Development reviews"
-              value={String(reports.length)}
-              percent={0}
-              caption={`${reports.length === 1 ? "review" : "reviews"} from your coach`}
             />,
           );
         }
