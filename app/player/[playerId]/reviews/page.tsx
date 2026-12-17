@@ -230,6 +230,20 @@ export default async function PlayerReviewsPage(props: {
             </div>
           ))
         )}
+        {!onProgram && (
+          <p className="subtle" style={{ marginTop: 12, marginBottom: 0 }}>
+            The main development reviews are only available with a 6-week, 12-week or Complete Player
+            program.{" "}
+            <a
+              href="https://www.davidssoccertraining.com/complete-player-program"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--green)", fontWeight: 650 }}
+            >
+              See the programs
+            </a>
+          </p>
+        )}
       </section>
     </div>
   );

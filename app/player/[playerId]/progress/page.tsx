@@ -37,7 +37,6 @@ export default async function PlayerProgressPage(props: {
           icon="ChartNoAxesCombined"
           feature="Testing & progress"
           detail="Your coach sets up to three personalized tests and tracks how your scores improve from your starting point."
-          playerId={playerId}
         />
       </div>
     );

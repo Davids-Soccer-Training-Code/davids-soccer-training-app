@@ -137,12 +137,10 @@ export function PackageNeeded({
   icon,
   feature,
   detail,
-  playerId,
 }: {
   icon: IconName;
   feature: string;
   detail: string;
-  playerId: string;
 }) {
   return (
     <section className="card package-needed">
@@ -154,10 +152,15 @@ export function PackageNeeded({
         <li><strong>12-Week Program</strong><span>Everything in 6 weeks, plus a film review</span></li>
         <li><strong>The Complete Player Program</strong><span>12 weeks, 2 film reviews and the DST Online course</span></li>
       </ul>
-      <p className="subtle">Ask your coach about starting a program. Until then, you can still look around DST Online.</p>
-      <Link className="btn primary" href={`/player/${playerId}/online`}>
-        Check out DST Online <Icon name="ArrowUpRight" size={14} />
-      </Link>
+      <p className="subtle">Ask your coach about starting a program.</p>
+      <a
+        className="btn primary"
+        href="https://www.davidssoccertraining.com/complete-player-program"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        See the programs <Icon name="ArrowUpRight" size={14} />
+      </a>
     </section>
   );
 }

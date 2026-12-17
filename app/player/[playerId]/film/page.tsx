@@ -142,7 +142,6 @@ export default async function PlayerFilmPage(props: { params: Promise<{ playerId
           icon="Video"
           feature="Film analysis"
           detail="Send game or training footage and get a personalized video breakdown from your coach."
-          playerId={playerId}
         />
       </div>
     );
