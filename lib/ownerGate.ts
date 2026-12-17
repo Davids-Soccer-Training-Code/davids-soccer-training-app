@@ -1,6 +1,6 @@
 // Owner-only gate for the admin area. Admin login gets you into /admin and the
 // coach sections; this code gets you into the owner sections — players,
-// accounts, group training, waivers, challenges, booking requests — so coaches
+// accounts, group training, waivers, booking requests — so coaches
 // can share the admin login without seeing owner data.
 //
 // Unlocking mints a signed cookie rather than storing the code itself. The

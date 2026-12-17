@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
-  Upload,
   Settings,
   Menu,
   X,
@@ -19,7 +18,6 @@ const ITEMS: {
 }[] = [
   { label: "Dashboard", path: "", icon: LayoutDashboard },
   { label: "Feedback & Reports", path: "/reports", icon: FileText },
-  { label: "Extra Help", path: "/uploads", icon: Upload },
   { label: "Settings", path: "/settings", icon: Settings },
 ];
 

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { TEST_DEFINITIONS } from "@/lib/testDefinitions";
 import { calculatePlayerBirthMeta } from "@/lib/playerAge";
-import { ContentSubmissionsSection } from "./ContentSubmissionsSection";
 
 type Player = {
   id: string;
@@ -54,34 +53,6 @@ type CoachingReport = {
   content: Record<string, unknown>;
   created_at: string;
   updated_at: string;
-};
-
-type PlayerVideoUpload = {
-  id: string;
-  player_id: string;
-  video_url: string;
-  description: string | null;
-  status: "pending" | "reviewed";
-  upload_month: string;
-  coach_video_response_url: string | null;
-  coach_document_response_url: string | null;
-  coach_response_description: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-type CallRequest = {
-  id: string;
-  player_id: string;
-  parent_id: string;
-  duration_minutes: number;
-  availability: string;
-  notes: string | null;
-  status: "pending" | "seen";
-  seen_at: string | null;
-  parent_email: string;
-  parent_phone: string | null;
-  created_at: string;
 };
 
 const BASELINE_LIST_FIELDS = [
@@ -287,12 +258,6 @@ export default function AdminPlayerClient(props: {
 
   const [profiles, setProfiles] = useState<PlayerProfile[]>([]);
 
-  const [callRequests, setCallRequests] = useState<CallRequest[]>([]);
-
-  const [contentSubmissions, setContentSubmissions] = useState<
-    PlayerVideoUpload[]
-  >([]);
-
   const computed = useMemo(
     () => calculatePlayerBirthMeta(draft?.birthdate ?? null),
     [draft?.birthdate],
@@ -315,8 +280,6 @@ export default function AdminPlayerClient(props: {
         await loadTests(securityCode, playerId);
         await loadProfiles(securityCode, playerId);
         await loadCoachingReports(securityCode, playerId);
-        await loadContentSubmissions(securityCode, playerId);
-        await loadCallRequests(securityCode, playerId);
       } catch (e) {
         setErrMsg(e instanceof Error ? e.message : "Failed to load data.");
       }
@@ -429,22 +392,6 @@ export default function AdminPlayerClient(props: {
       { method: "DELETE", securityCode: code },
     );
     await loadCoachingReports(code, pid);
-  }
-
-  async function loadCallRequests(code: string, id: string) {
-    const data = await api<{ requests: CallRequest[] }>(
-      `/api/admin/players/${id}/call-requests`,
-      { method: "GET", securityCode: code },
-    );
-    setCallRequests(data.requests ?? []);
-  }
-
-  async function loadContentSubmissions(code: string, id: string) {
-    const data = await api<{ uploads: PlayerVideoUpload[] }>(
-      `/api/admin/players/${id}/content`,
-      { method: "GET", securityCode: code },
-    );
-    setContentSubmissions(data.uploads ?? []);
   }
 
   const [editingTestId, setEditingTestId] = useState<string | null>(null);
@@ -656,7 +603,6 @@ export default function AdminPlayerClient(props: {
                     await loadPlayer(securityCode, playerId);
                     await loadTests(securityCode, playerId);
                     await loadProfiles(securityCode, playerId);
-                    await loadContentSubmissions(securityCode, playerId);
                   } catch (e) {
                     setAuthError(
                       e instanceof Error ? e.message : "Unauthorized",
@@ -695,8 +641,7 @@ export default function AdminPlayerClient(props: {
                       await loadPlayer(securityCode, playerId);
                       await loadTests(securityCode, playerId);
                       await loadProfiles(securityCode, playerId);
-                      await loadContentSubmissions(securityCode, playerId);
-                      setMsg("Refreshed.");
+                        setMsg("Refreshed.");
                     }}
                     disabled={isPending}
                     className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300 disabled:opacity-60"
@@ -1184,95 +1129,6 @@ export default function AdminPlayerClient(props: {
                 )}
               </div>
 
-              {/* Call Requests section */}
-              {callRequests.length > 0 && (
-                <div className="mt-8 rounded-3xl border border-indigo-200 bg-indigo-50 p-5">
-                  <div className="mb-4">
-                    <div className="text-sm font-semibold text-gray-900">Call Requests</div>
-                    <div className="mt-1 text-sm text-gray-600">
-                      Parent-requested calls for this player.
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    {callRequests.map((cr) => (
-                      <div
-                        key={cr.id}
-                        className="rounded-2xl border border-indigo-200 bg-white p-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                cr.status === "pending"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-gray-100 text-gray-600"
-                              }`}
-                            >
-                              {cr.status === "pending" ? "Pending" : "Seen"}
-                            </span>
-                            <span className="inline-flex rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-                              {cr.duration_minutes} min
-                            </span>
-                          </div>
-                          {cr.status === "pending" && playerId && (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => {
-                                startTransition(async () => {
-                                  try {
-                                    await api(
-                                      `/api/admin/players/${playerId}/call-requests/${cr.id}`,
-                                      {
-                                        method: "PATCH",
-                                        securityCode,
-                                        body: JSON.stringify({ status: "seen" }),
-                                      }
-                                    );
-                                    await loadCallRequests(securityCode, playerId);
-                                  } catch (e) {
-                                    setErrMsg(e instanceof Error ? e.message : "Failed.");
-                                  }
-                                });
-                              }}
-                              className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
-                            >
-                              Mark Seen
-                            </button>
-                          )}
-                        </div>
-                        <p className="mt-2 text-sm text-gray-700">{cr.availability}</p>
-                        {cr.notes && (
-                          <p className="mt-1 text-xs text-gray-500 italic">{cr.notes}</p>
-                        )}
-                        <div className="mt-3 flex items-center gap-3 flex-wrap">
-                          <a
-                            href={`mailto:${cr.parent_email}`}
-                            className="text-xs font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-700"
-                          >
-                            {cr.parent_email}
-                          </a>
-                          {cr.parent_phone && (
-                            <a
-                              href={`sms:${cr.parent_phone.replace(/[^\d+]/g, "")}`}
-                              className="text-xs font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-700"
-                            >
-                              {cr.parent_phone}
-                            </a>
-                          )}
-                          <span className="text-xs text-gray-400 ml-auto">
-                            {new Date(cr.created_at).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
                 <button
@@ -1331,19 +1187,6 @@ export default function AdminPlayerClient(props: {
                 </button>
               </div>
 
-              <div className="mt-8">
-                <ContentSubmissionsSection
-                  playerId={playerId ?? ""}
-                  submissions={contentSubmissions}
-                  onReload={async () => {
-                    if (!playerId) return;
-                    await loadPlayer(securityCode, playerId);
-                    await loadTests(securityCode, playerId);
-                    await loadProfiles(securityCode, playerId);
-                    await loadContentSubmissions(securityCode, playerId);
-                  }}
-                />
-              </div>
             </section>
 
             <aside className="space-y-6">

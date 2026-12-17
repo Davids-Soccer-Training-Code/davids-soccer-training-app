@@ -1,36 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
-import {
-  BarChart2,
-  MessageSquare,
-  Upload,
-  ChevronRight,
-  AlertCircle,
-  Trophy,
-  Flame,
-  ArrowRight,
-  Zap,
-} from "lucide-react";
+import { ChevronRight, AlertCircle, Flame, CalendarDays } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { getPlayerSessionStats } from "@/lib/playerIdentity";
-import { sql } from "@/db";
 
-type CoachingReportRow = {
-  id: string;
-  type: string;
-  title: string;
-  report_date: string;
-  content: Record<string, unknown>;
-};
-
-type ChallengeRow = {
-  id: string;
-  title: string;
-};
-
-type CountRow = { count: string };
-type LastDateRow = { last_date: string | null };
+// Stripped back on 2026-12-16 ahead of the app revamp: rank-up, goals, extra
+// help, the test charts and the player-facing reports view were removed. What
+// remains is the greeting, the profile check and the session count.
 
 function getInitials(name: string) {
   return name
@@ -49,87 +26,14 @@ function formatDate(d: string) {
   });
 }
 
-function reportTypeLabel(type: string) {
-  if (type === "baseline") return "Baseline Snapshot";
-  if (type === "progress") return "Progress Report";
-  return "Coach Note";
-}
-
-function reportPreview(report: CoachingReportRow): string {
-  const c = report.content;
-  if (report.type === "blurb") return String(c.text ?? "").slice(0, 160);
-  if (report.type === "baseline") {
-    const strengths = (c.strengths as string[] | undefined) ?? [];
-    return strengths.length > 0 ? `Strengths: ${strengths.slice(0, 2).join(", ")}` : report.title;
-  }
-  if (report.type === "progress") {
-    const notes = String(c.overall_notes ?? "").trim();
-    return notes.slice(0, 160) || report.title;
-  }
-  return report.title;
-}
-
 export default async function PlayerDashboardPage(props: {
   params: Promise<{ playerId: string }>;
 }) {
   const { playerId } = await props.params;
   const { player } = await requirePlayerPage(playerId);
-  const crmPlayerId = player.id;
 
-  const [
-    latestReportRows,
-    activeChallengeRows,
-    testCountRows,
-    lastTestRows,
-    sessionStats,
-    reportCountRows,
-    completedChallengeCountRows,
-  ] = await Promise.all([
-    sql`
-      SELECT id, type, title, report_date::text AS report_date, content
-      FROM player_coaching_reports
-      WHERE crm_player_id = ${crmPlayerId}
-      ORDER BY report_date DESC, created_at DESC
-      LIMIT 1
-    ` as unknown as Promise<CoachingReportRow[]>,
-
-    sql`
-      SELECT c.id, c.title
-      FROM challenges c
-      LEFT JOIN challenge_submissions cs ON cs.challenge_id = c.id AND cs.crm_player_id = ${crmPlayerId}
-      WHERE c.active = true AND cs.id IS NULL
-      LIMIT 1
-    ` as unknown as Promise<ChallengeRow[]>,
-
-    sql`
-      SELECT COUNT(*)::text AS count FROM player_tests WHERE crm_player_id = ${crmPlayerId}
-    ` as unknown as Promise<CountRow[]>,
-
-    sql`
-      SELECT MAX(test_date)::text AS last_date FROM player_tests WHERE crm_player_id = ${crmPlayerId}
-    ` as unknown as Promise<LastDateRow[]>,
-
-    getPlayerSessionStats(crmPlayerId),
-
-    sql`
-      SELECT COUNT(*)::text AS count FROM player_coaching_reports WHERE crm_player_id = ${crmPlayerId}
-    ` as unknown as Promise<CountRow[]>,
-
-    sql`
-      SELECT COUNT(*)::text AS count
-      FROM challenge_submissions
-      WHERE crm_player_id = ${crmPlayerId}
-    ` as unknown as Promise<CountRow[]>,
-  ]);
-
-  const latestReport = latestReportRows[0] ?? null;
-  const activeChallenge = activeChallengeRows[0] ?? null;
-
-  const testCount = parseInt(testCountRows[0]?.count ?? "0");
+  const sessionStats = await getPlayerSessionStats(player.id);
   const sessionCount = sessionStats.count;
-  const reportCount = parseInt(reportCountRows[0]?.count ?? "0");
-  const challengesDone = parseInt(completedChallengeCountRows[0]?.count ?? "0");
-  const lastTest = lastTestRows[0]?.last_date;
   const lastSession = sessionStats.lastSessionDate;
 
   const missingFields = [
@@ -140,7 +44,6 @@ export default async function PlayerDashboardPage(props: {
   ].filter((v) => !v).length;
 
   const base = `/player/${playerId}`;
-
   const firstName = player.name.split(" ")[0];
 
   return (
@@ -186,174 +89,28 @@ export default async function PlayerDashboardPage(props: {
         </Link>
       )}
 
-      {/* Stats strip */}
-      <div className="grid grid-cols-4 gap-2">
-        {[
-          { label: "Tests", value: testCount, icon: BarChart2, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Sessions", value: sessionCount, icon: Flame, color: "text-purple-600", bg: "bg-purple-50" },
-          { label: "Reports", value: reportCount, icon: MessageSquare, color: "text-indigo-600", bg: "bg-indigo-50" },
-          { label: "Challenges", value: challengesDone, icon: Trophy, color: "text-violet-600", bg: "bg-violet-50" },
-        ].map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className="rounded-2xl border border-gray-100 bg-white p-3 text-center shadow-sm">
-            <div className={`mx-auto mb-1.5 flex h-7 w-7 items-center justify-center rounded-xl ${bg}`}>
-              <Icon className={`h-3.5 w-3.5 ${color}`} />
-            </div>
-            <div className="text-lg font-bold text-gray-900 leading-none">{value}</div>
-            <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-400">{label}</div>
+      {/* Sessions */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+          <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50">
+            <Flame className="h-4 w-4 text-purple-600" />
           </div>
-        ))}
-      </div>
-
-      {/* Latest coach note + Challenge CTA — side by side on sm+ */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {/* Latest coaching report */}
-        {latestReport ? (
-          <Link
-            href={`${base}/reports`}
-            className="group rounded-2xl border border-purple-100 bg-purple-50 p-4 transition hover:border-purple-200 hover:bg-purple-100 flex flex-col gap-2"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <MessageSquare className="h-3.5 w-3.5 text-purple-500" />
-                <span className="text-xs font-semibold uppercase tracking-wide text-purple-500">
-                  Latest from Coach
-                </span>
-              </div>
-              <span className="text-xs text-purple-400">{formatDate(latestReport.report_date)}</span>
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-purple-700 mb-0.5">
-                {reportTypeLabel(latestReport.type)}
-              </div>
-              <p className="text-sm text-purple-800 line-clamp-3 leading-relaxed">
-                {reportPreview(latestReport)}
-              </p>
-            </div>
-            <div className="mt-auto flex items-center gap-1 text-xs font-semibold text-purple-600">
-              Read full report <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
-            </div>
-          </Link>
-        ) : (
-          <Link
-            href={`${base}/reports`}
-            className="group rounded-2xl border border-purple-100 bg-purple-50 p-4 transition hover:border-purple-200 hover:bg-purple-100 flex flex-col gap-2"
-          >
-            <div className="flex items-center gap-1.5">
-              <MessageSquare className="h-3.5 w-3.5 text-purple-400" />
-              <span className="text-xs font-semibold uppercase tracking-wide text-purple-400">
-                Feedback &amp; Reports
-              </span>
-            </div>
-            <p className="text-sm text-purple-700">No coach feedback yet — check back after your sessions.</p>
-            <div className="mt-auto flex items-center gap-1 text-xs font-semibold text-purple-500">
-              View reports <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
-            </div>
-          </Link>
-        )}
-
-        {/* Challenge CTA */}
-        {activeChallenge ? (
-          <Link
-            href={`${base}/uploads`}
-            className="group rounded-2xl border border-violet-100 bg-violet-50 p-4 transition hover:border-violet-200 hover:bg-violet-100 flex flex-col gap-2"
-          >
-            <div className="flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-violet-500" />
-              <span className="text-xs font-semibold uppercase tracking-wide text-violet-500">
-                New Challenge
-              </span>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-violet-800 leading-snug">
-                {activeChallenge.title}
-              </p>
-              <p className="mt-1 text-xs text-violet-600">
-                Film your response and submit — Coach David will review it.
-              </p>
-            </div>
-            <div className="mt-auto flex items-center gap-1 text-xs font-semibold text-violet-600">
-              Accept challenge <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
-            </div>
-          </Link>
-        ) : challengesDone > 0 ? (
-          <Link
-            href={`${base}/uploads`}
-            className="group rounded-2xl border border-violet-100 bg-violet-50 p-4 transition hover:border-violet-200 hover:bg-violet-100 flex flex-col gap-2"
-          >
-            <div className="flex items-center gap-1.5">
-              <Trophy className="h-3.5 w-3.5 text-violet-400" />
-              <span className="text-xs font-semibold uppercase tracking-wide text-violet-400">
-                Challenges
-              </span>
-            </div>
-            <p className="text-sm text-violet-700">
-              You&apos;ve completed {challengesDone} challenge{challengesDone !== 1 ? "s" : ""}. No new ones yet — stay sharp!
-            </p>
-            <div className="mt-auto flex items-center gap-1 text-xs font-semibold text-violet-500">
-              View challenges <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
-            </div>
-          </Link>
-        ) : (
-          <Link
-            href={`${base}/uploads`}
-            className="group rounded-2xl border border-violet-100 bg-violet-50 p-4 transition hover:border-violet-200 hover:bg-violet-100 flex flex-col gap-2"
-          >
-            <div className="flex items-center gap-1.5">
-              <Trophy className="h-3.5 w-3.5 text-violet-400" />
-              <span className="text-xs font-semibold uppercase tracking-wide text-violet-400">
-                Challenges
-              </span>
-            </div>
-            <p className="text-sm text-violet-700">Challenges drop after sessions — Coach David will post one for you soon.</p>
-            <div className="mt-auto flex items-center gap-1 text-xs font-semibold text-violet-500">
-              Extra help <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
-            </div>
-          </Link>
-        )}
-      </div>
-
-      {/* Bottom nav cards */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {[
-          {
-            icon: MessageSquare,
-            href: `${base}/reports`,
-            title: "Feedback & Reports",
-            stat: reportCount > 0 ? `${reportCount} report${reportCount !== 1 ? "s" : ""} from coach` : "No reports yet",
-            sub: lastSession ? `Last session: ${formatDate(lastSession)}` : "Sessions added by Coach David",
-            iconBg: "bg-purple-50",
-            iconColor: "text-purple-600",
-            border: "hover:border-purple-200",
-          },
-          {
-            icon: Upload,
-            href: `${base}/uploads`,
-            title: "Extra Help",
-            stat: "Video library, uploads & challenges",
-            sub: "Send clips to Coach David for feedback",
-            iconBg: "bg-orange-50",
-            iconColor: "text-orange-600",
-            border: "hover:border-orange-200",
-          },
-        ].map(({ icon: Icon, href, title, stat, sub, iconBg, iconColor, border }) => (
-          <Link
-            key={href}
-            href={href}
-            className={`group rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition ${border} hover:shadow-md`}
-          >
-            <div className="flex items-start justify-between">
-              <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${iconBg}`}>
-                <Icon className={`h-4 w-4 ${iconColor}`} />
-              </div>
-              <ChevronRight className="h-4 w-4 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-gray-500" />
-            </div>
-            <div className="mt-2.5">
-              <div className="text-xs font-semibold uppercase tracking-wide text-gray-400">{title}</div>
-              <div className="mt-0.5 text-sm font-semibold text-gray-900 line-clamp-1">{stat}</div>
-              <div className="mt-0.5 text-xs text-gray-500 line-clamp-1">{sub}</div>
-            </div>
-          </Link>
-        ))}
+          <div className="text-2xl font-bold leading-none text-gray-900">{sessionCount}</div>
+          <div className="mt-1 text-xs font-medium uppercase tracking-wide text-gray-400">
+            Sessions
+          </div>
+        </div>
+        <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+          <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50">
+            <CalendarDays className="h-4 w-4 text-emerald-600" />
+          </div>
+          <div className="text-2xl font-bold leading-none text-gray-900">
+            {lastSession ? formatDate(lastSession) : "—"}
+          </div>
+          <div className="mt-1 text-xs font-medium uppercase tracking-wide text-gray-400">
+            Last session
+          </div>
+        </div>
       </div>
     </div>
   );

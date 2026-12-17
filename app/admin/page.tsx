@@ -53,11 +53,6 @@ const ownerSections = [
     href: "/admin/waivers",
   },
   {
-    title: "Challenges",
-    description: "Create challenges, manage submissions, and track player progress.",
-    href: "/admin/challenges",
-  },
-  {
     title: "Booking Requests",
     description: "Manage slot-specific session booking requests from the public calendar.",
     href: "/admin/booking-requests",
