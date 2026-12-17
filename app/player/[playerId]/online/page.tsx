@@ -39,33 +39,34 @@ export default async function PlayerOnlinePage(props: {
       {dst.status === "unreachable" && (
         <section className="card">
           <p>Couldn&apos;t reach DST Online right now. Try again in a minute.</p>
-          <CheckConnectionButton />
+          <CheckConnectionButton playerId={playerId} />
         </section>
       )}
 
       {dst.status === "ok" && !dst.state.link && !dst.state.code && (
         <section className="card">
           <p>Your code isn&apos;t ready yet. Try again in a minute.</p>
-          <CheckConnectionButton />
+          <CheckConnectionButton playerId={playerId} />
         </section>
       )}
 
       {dst.status === "ok" && !dst.state.link && dst.state.code && (
-        <CodeCard code={dst.state.code} baseUrl={baseUrl} />
+        <CodeCard code={dst.state.code} baseUrl={baseUrl} playerId={playerId} />
       )}
 
       {dst.status === "ok" && dst.state.link && (() => {
         const s = dst.state;
+        const link = dst.state.link;
         const total = s.course.totalLessons;
         const done = new Map(s.lessons.map((l) => [l.number, l]));
         const nextNumber = s.nextLesson?.number ?? null;
-        const since = dateLabel(s.link!.linkedAt);
+        const since = dateLabel(link.linkedAt);
         return (
           <>
             <section className="card" style={{ marginBottom: 15 }}>
               <SectionHead
                 title={s.course.title}
-                sub={`Connected to ${s.link!.email}${since ? ` · since ${since}` : ""}`}
+                sub={`Connected to ${link.email}${since ? ` · since ${since}` : ""}`}
                 action={
                   <a className="btn" href={s.course.url} target="_blank" rel="noopener noreferrer">
                     Open course <Icon name="ArrowUpRight" size={14} />
@@ -100,7 +101,7 @@ export default async function PlayerOnlinePage(props: {
                     ? `Next: Lesson ${s.nextLesson.number} — ${s.nextLesson.title}`
                     : s.lessons.length >= total
                       ? `All ${total} lessons done`
-                      : ""}
+                      : null}
                 </span>
                 <span className="subtle">{s.lessons.length} of {total} done</span>
               </div>

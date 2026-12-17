@@ -57,6 +57,20 @@ export async function ensureDstCode(crmPlayerId: number): Promise<string | null>
   return code;
 }
 
+/** Lets the next render ask DST Online for a code again (used by "Check connection"). */
+export function forgetDstCodeAttempt(crmPlayerId: number): void {
+  codeAttempts.delete(crmPlayerId);
+}
+
+/** Drops the cached DST state so the next render fetches fresh. Server Functions / Route Handlers only. */
+export function expireDstState(crmPlayerId: number): void {
+  try {
+    revalidateTag(`dst-${crmPlayerId}`, { expire: 0 });
+  } catch (e) {
+    console.error("DST Online revalidateTag failed", e);
+  }
+}
+
 export async function unlinkDst(crmPlayerId: number): Promise<boolean> {
   const res = await call(`/players/${crmPlayerId}/link`, { method: "DELETE", cache: "no-store" });
   if (!res?.ok) return false;

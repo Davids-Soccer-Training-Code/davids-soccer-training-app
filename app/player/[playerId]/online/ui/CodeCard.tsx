@@ -1,29 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Icon } from "@/app/ui/program/Icon";
+import { refreshDstConnection } from "../actions";
 
-export function CheckConnectionButton({ className = "btn" }: { className?: string }) {
+export function CheckConnectionButton({ playerId, className = "btn" }: { playerId: string; className?: string }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [isPending, startTransition] = useTransition();
 
   function check() {
-    setBusy(true);
-    router.refresh();
-    // refresh() has no completion signal; re-enable shortly so it can be pressed again.
-    setTimeout(() => setBusy(false), 1500);
+    startTransition(async () => {
+      try {
+        await refreshDstConnection(playerId);
+      } finally {
+        router.refresh();
+      }
+    });
   }
 
   return (
-    <button type="button" className={className} onClick={check} disabled={busy}>
-      {busy ? "Checking…" : "Check connection"}
+    <button type="button" className={className} onClick={check} disabled={isPending}>
+      {isPending ? "Checking…" : "Check connection"}
     </button>
   );
 }
 
-export function CodeCard({ code, baseUrl }: { code: string; baseUrl: string }) {
+export function CodeCard({ code, baseUrl, playerId }: { code: string; baseUrl: string; playerId: string }) {
   const [copied, setCopied] = useState(false);
   const callback = encodeURIComponent("/app/courses/complete-player-program");
 
@@ -43,14 +47,13 @@ export function CodeCard({ code, baseUrl }: { code: string; baseUrl: string }) {
       <div className="dst-code-row">
         <code className="dst-code" aria-label="Your connection code">{code}</code>
         <button type="button" className="btn" onClick={copy}>
-          <Icon name="FileText" size={14} />
           <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
 
       <ol className="dst-steps">
         <li>
-          <strong>Sign in to DST Online</strong>
+          <strong>Sign in or create an account</strong>
           <div className="dst-links">
             <a className="btn" href={`${baseUrl}/login?callbackUrl=${callback}`} target="_blank" rel="noopener noreferrer">
               Sign in to DST Online <Icon name="ArrowUpRight" size={14} />
@@ -66,7 +69,7 @@ export function CodeCard({ code, baseUrl }: { code: string; baseUrl: string }) {
         </li>
       </ol>
 
-      <CheckConnectionButton className="btn primary" />
+      <CheckConnectionButton playerId={playerId} className="btn primary" />
     </section>
   );
 }
