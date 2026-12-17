@@ -8,7 +8,6 @@ import { Lock } from "lucide-react";
 // requested page runs, so none of its data has been queried at this point and
 // nothing sensitive reaches the browser until the code checks out.
 export function OwnerGate({ next }: { next: string }) {
-  const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,8 +26,10 @@ export function OwnerGate({ next }: { next: string }) {
       if (res.ok) {
         setCode("");
         // The cookie is set; middleware will let the original page through now.
-        router.replace(next);
-        router.refresh();
+        // A full page load, not router.replace + refresh: the client router has
+        // the earlier "redirect to /admin/unlock" cached for `next`, and racing
+        // the two calls looped this page until the render stream aborted.
+        window.location.assign(next);
         return;
       }
       setError((await res.text()) || "Incorrect code.");
