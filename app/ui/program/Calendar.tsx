@@ -231,7 +231,7 @@ export function CalendarWithAgenda({ events, today }: { events: CalendarEvent[];
           <div className="banner">
             <div className="row" style={{ alignItems: "flex-start", gap: 8 }}>
               <Icon name="Info" size={14} />
-              <span>Completed sessions and published reports are automatically added to your calendar.</span>
+              <span>Sessions, test results, reports and film reviews are added to your calendar automatically.</span>
             </div>
           </div>
         </section>
