@@ -185,7 +185,6 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
     if (!s.link) {
       body = <div className="subtle">Not connected yet. The family connects from the DST Online page in the app.</div>;
     } else {
-      const total = s.course.totalLessons;
       const last = s.lessons.reduce<string | null>(
         (m, l) => (!m || l.completedAt > m ? l.completedAt : m),
         null,
@@ -198,10 +197,7 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
             {s.link.email}
             {since ? ` · linked ${since}` : ""}
           </p>
-          <p>
-            Lesson {s.lessons.length} of {total}
-            {last ? ` · last activity ${dateLabel(last)}` : ""}
-          </p>
+          {last && <p>Last lesson done {dateLabel(last)}</p>}
           {s.certificate && (
             <p>
               <a href={s.certificate.url} target="_blank" rel="noopener noreferrer">
@@ -213,7 +209,7 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
           {started.length === 0 ? (
             <p className="subtle">No courses started.</p>
           ) : (
-            <ul>
+            <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
               {started.map((c) => (
                 <li key={c.slug}>
                   {c.title} · {c.status === "completed" ? "Completed" : "Active"}
