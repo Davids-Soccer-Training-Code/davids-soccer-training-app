@@ -214,7 +214,8 @@ New table `ai_assist_log` (additive migration; nothing existing changes):
    - report generation for a real player is tried **without saving**
 
 **Saving during tests** uses the admin account: CRM parent 105 ("Admin", the only parent with app
-access) and its player 50, "David Fales". That parent's phone is the user's own, so the new-content texts
+access) and its player 50, "David Fales". That parent's phone is the user's own (720-612-2979, set on
+2026-12-17), so the new-content texts
 (session note, review, test results) arrive on the user's phone, and the user sees them for real. No
 family is ever texted. Rows written by tests are recorded first and removed by ID afterwards.
 
