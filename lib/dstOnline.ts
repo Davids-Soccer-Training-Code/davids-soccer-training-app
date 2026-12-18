@@ -67,46 +67,56 @@ export async function getDstState(crmPlayerId: number): Promise<DstState | null>
   return state;
 }
 
-const CODE_TTL_MS = 60_000;
-type CodeAttempt = { code: string | null; linkedState: DstState | null; at: number };
-const codeAttempts = new Map<number, CodeAttempt>();
-
-export type DstCodeResult = { code: string | null; linkedState: DstState | null };
-
 /**
- * Asks DST Online to create (or return) the player's open code. Returns the code, or null if the
- * call failed. If DST Online says the player is already linked (our cached state was stale, e.g.
- * just after a family redeemed), fetches the current state once, uncached, and returns it as
- * linkedState. At most one POST per player per minute: the result, failures included, is
- * remembered in-process.
+ * Asks DST Online for a one-time connect link. Returns the URL (only if it is on the configured
+ * DST Online origin), linked: true if the player is already connected, or null on failure.
  */
-export async function ensureDstCode(crmPlayerId: number): Promise<DstCodeResult> {
-  const now = Date.now();
-  const prev = codeAttempts.get(crmPlayerId);
-  if (prev && now - prev.at < CODE_TTL_MS) return { code: prev.code, linkedState: prev.linkedState };
-
-  let code: string | null = null;
-  let linkedState: DstState | null = null;
-  const res = await call(`/players/${crmPlayerId}/code`, { method: "POST", cache: "no-store" }, 2000);
-  if (res?.ok) {
-    const j: unknown = await res.json().catch(() => null);
-    const linked = typeof j === "object" && j !== null ? (j as { linked?: unknown }).linked : undefined;
-    if (linked === false) {
-      const c = (j as { code?: unknown }).code;
-      if (typeof c === "string" && c) code = c;
-    } else if (linked === true) {
-      const fresh = await call(`/players/${crmPlayerId}`, { cache: "no-store" }, 2000);
-      linkedState = fresh?.ok ? parseDstState(await fresh.json().catch(() => null)) : null;
-    }
+export async function startDstConnect(
+  crmPlayerId: number,
+  firstName: string,
+  program: boolean,
+): Promise<{ url: string } | { linked: true } | null> {
+  const res = await call(`/players/${crmPlayerId}/connect`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ firstName, program }),
+  });
+  if (!res) return null;
+  if (res.status === 409) return { linked: true };
+  if (!res.ok) return null;
+  const j: unknown = await res.json().catch(() => null);
+  const url = typeof j === "object" && j !== null ? (j as { url?: unknown }).url : undefined;
+  const allowed = base();
+  if (typeof url !== "string" || !allowed) return null;
+  try {
+    return new URL(url).origin === new URL(allowed).origin ? { url } : null;
+  } catch {
+    return null;
   }
-  for (const [k, v] of codeAttempts) if (now - v.at >= CODE_TTL_MS) codeAttempts.delete(k);
-  codeAttempts.set(crmPlayerId, { code, linkedState, at: now });
-  return { code, linkedState };
 }
 
-/** Lets the next render ask DST Online for a code again (used by "Check connection"). */
-export function forgetDstCodeAttempt(crmPlayerId: number): void {
-  codeAttempts.delete(crmPlayerId);
+const GRANT_TTL_MS = 60_000;
+const grantAttempts = new Map<number, { state: DstState | null; at: number }>();
+
+/**
+ * Unlocks The Complete Player Program for a linked player. At most one call per player per minute;
+ * the result (fresh state, or null) is remembered for that minute.
+ */
+export async function grantDstProgram(crmPlayerId: number): Promise<DstState | null> {
+  const now = Date.now();
+  const prev = grantAttempts.get(crmPlayerId);
+  if (prev && now - prev.at < GRANT_TTL_MS) return prev.state;
+  const res = await call(`/players/${crmPlayerId}/program`, { method: "POST", cache: "no-store" }, 2000);
+  const state = res?.ok ? parseDstState(await res.json().catch(() => null)) : null;
+  for (const [k, v] of grantAttempts) if (now - v.at >= GRANT_TTL_MS) grantAttempts.delete(k);
+  grantAttempts.set(crmPlayerId, { state, at: now });
+  return state;
+}
+
+/** Lets the next render retry the program unlock and state fetch (used by "Try again"). */
+export function forgetDstGrant(crmPlayerId: number): void {
+  grantAttempts.delete(crmPlayerId);
   stateFailures.delete(crmPlayerId);
 }
 
@@ -123,7 +133,8 @@ export function expireDstState(crmPlayerId: number): void {
 export async function unlinkDst(crmPlayerId: number): Promise<boolean> {
   const res = await call(`/players/${crmPlayerId}/link`, { method: "DELETE", cache: "no-store" });
   if (!res?.ok) return false;
-  forgetDstCodeAttempt(crmPlayerId);
+  grantAttempts.delete(crmPlayerId);
+  stateFailures.delete(crmPlayerId);
   expireDstState(crmPlayerId);
   return true;
 }

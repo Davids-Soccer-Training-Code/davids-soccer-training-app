@@ -189,9 +189,7 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
   }
 
   let body: React.ReactNode;
-  if (dst.status === "not_eligible") {
-    body = <div className="subtle">Not on The Complete Player Program.</div>;
-  } else if (dst.status === "unreachable") {
+  if (dst.status === "unreachable") {
     body = <div className="subtle">Couldn&apos;t reach DST Online right now.</div>;
   } else {
     const s = dst.state;

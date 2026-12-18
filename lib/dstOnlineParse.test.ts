@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arizonaDate, onlineLessonDates, parseDstState, resolveDst } from "./dstOnlineParse";
+import { arizonaDate, hasProgramCourse, onlineLessonDates, parseDstState, priceLabel, resolveDst } from "./dstOnlineParse";
 
 const valid = () => ({
   link: { email: "pa***@gmail.com", linkedAt: "2026-12-01T10:00:00Z" },
@@ -12,7 +12,7 @@ const valid = () => ({
 });
 
 test("parseDstState accepts a full valid payload", () => {
-  assert.deepEqual(parseDstState(valid()), { ...valid(), outline: [] });
+  assert.deepEqual(parseDstState(valid()), { ...valid(), outline: [], courses: [] });
 });
 
 test("parseDstState accepts unlinked player with open code", () => {
@@ -52,22 +52,10 @@ test("arizonaDate converts UTC to Arizona calendar day", () => {
   assert.equal(arizonaDate("garbage"), null);
 });
 
-test("resolveDst decides the snapshot branch", () => {
-  const st = parseDstState({ ...valid(), link: null, code: null })!;
-  assert.deepEqual(resolveDst("12_week_2x", st, null), { status: "not_eligible" });
-  assert.deepEqual(resolveDst(undefined, st, null), { status: "not_eligible" });
-  assert.deepEqual(resolveDst("complete_player_program", null, null), { status: "unreachable" });
-  assert.deepEqual(resolveDst("complete_player_program", st, null), { status: "ok", state: st });
-  assert.deepEqual(resolveDst("complete_player_program", st, "CPP-7KQ4-M9XA"), { status: "ok", state: { ...st, code: "CPP-7KQ4-M9XA" } });
-  const linked = parseDstState(valid())!;
-  assert.deepEqual(resolveDst("complete_player_program", linked, "CPP-7KQ4-M9XA"), { status: "ok", state: linked });
-});
-
 test("onlineLessonDates maps completed lessons to Arizona dates", () => {
   const st = parseDstState(valid())!;
   assert.deepEqual(onlineLessonDates({ status: "ok", state: st }), [{ number: 1, title: "Intro", date: "2026-12-17" }]);
   assert.deepEqual(onlineLessonDates({ status: "unreachable" }), []);
-  assert.deepEqual(onlineLessonDates({ status: "not_eligible" }), []);
 });
 
 test("parseDstState reads the lesson outline leniently", () => {
@@ -84,4 +72,51 @@ test("parseDstState reads the lesson outline leniently", () => {
   assert.deepEqual(s?.outline.map((l) => l.number), [1, 2]);
   assert.equal(s?.outline[0].url, null);
   assert.equal(s?.outline[1].url, "https://online.example.com/l/2");
+});
+
+const validJson = valid;
+
+test("courses are parsed leniently", () => {
+  const good = {
+    slug: "complete-player-program", title: "The Complete Player Program", summary: "s", category: "technical",
+    lessonCount: 12, isFree: false, priceCents: 0, url: "https://online.example.com/app/courses/complete-player-program",
+    status: "active", lessonsDone: 3, lastActivity: "2026-12-10T18:00:00Z",
+  };
+  const s = parseDstState({
+    ...validJson(),
+    courses: [
+      good,
+      { ...good, slug: "b", url: "javascript:alert(1)" },
+      { ...good, slug: "c", status: "weird" },
+      { ...good, slug: "d", lessonsDone: null, lastActivity: null, status: "available", isFree: true },
+      "junk",
+    ],
+  });
+  assert.ok(s);
+  assert.deepEqual(s.courses.map((c) => c.slug), ["complete-player-program", "d"]);
+  assert.equal(s.courses[1].lessonsDone, null);
+  assert.equal(hasProgramCourse(s), true);
+  assert.equal(priceLabel(s.courses[1]), "Free");
+});
+
+test("missing courses parse as []", () => {
+  const s = parseDstState(validJson());
+  assert.ok(s);
+  assert.deepEqual(s.courses, []);
+  assert.equal(hasProgramCourse(s), false);
+});
+
+test("priceLabel", () => {
+  const base = { slug: "x", title: "X", summary: "", category: "technical", lessonCount: 4, url: "https://a.test", status: "available" as const, lessonsDone: null, lastActivity: null };
+  assert.equal(priceLabel({ ...base, isFree: true, priceCents: 0 }), "Free");
+  assert.equal(priceLabel({ ...base, isFree: false, priceCents: 2000 }), "$20");
+  assert.equal(priceLabel({ ...base, isFree: false, priceCents: 1999 }), "$19.99");
+  assert.equal(priceLabel({ ...base, isFree: false, priceCents: 0 }), "Included with a program");
+});
+
+test("resolveDst", () => {
+  assert.deepEqual(resolveDst(null), { status: "unreachable" });
+  const s = parseDstState(validJson());
+  assert.ok(s);
+  assert.deepEqual(resolveDst(s), { status: "ok", state: s });
 });

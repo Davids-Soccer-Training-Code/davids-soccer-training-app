@@ -1,28 +1,20 @@
 import "server-only";
 import { cache } from "react";
 
-import { ensureDstCode, getDstState } from "@/lib/dstOnline";
-import { onlineLessonDates, resolveDst, type DstSnapshot } from "@/lib/dstOnlineParse";
+import { getDstState, grantDstProgram } from "@/lib/dstOnline";
+import { hasProgramCourse, onlineLessonDates, resolveDst, type DstSnapshot } from "@/lib/dstOnlineParse";
 import { onlineCalendarEvents, sortCalendar, type CalendarEvent } from "./rules";
 
-// Request-scoped so a page and its children share one lookup. Keyed on
-// primitives, like loadProgramFor. Only call this where DST Online data is
-// shown (dashboard card, calendar, /online, admin overview): it can wait on
-// the network, so layouts and APIs must not depend on it.
+// Request-scoped so a page and its children share one lookup. Only call this where DST Online data is
+// shown (dashboard card, calendar, /online, admin overview): it can wait on the network.
 const loadDstCached = cache(async (playerId: number, packageType: string | undefined): Promise<DstSnapshot> => {
-  let state = null;
-  let newCode: string | null = null;
-  if (packageType === "complete_player_program") {
-    state = await getDstState(playerId);
-    // Only when the GET succeeded; ensureDstCode remembers attempts so renders don't repeat the POST.
-    if (state && !state.link && !state.code) {
-      const r = await ensureDstCode(playerId);
-      // DST Online says the player is linked: our cached state was stale, use the fresh one.
-      if (r.linkedState) state = r.linkedState;
-      else newCode = r.code;
-    }
+  let state = await getDstState(playerId);
+  // A connected program player without the course yet (joined the program after connecting).
+  if (state?.link && packageType === "complete_player_program" && !hasProgramCourse(state)) {
+    const fresh = await grantDstProgram(playerId);
+    if (fresh) state = fresh;
   }
-  return resolveDst(packageType, state, newCode);
+  return resolveDst(state);
 });
 
 export function loadDstFor(player: { id: number }, packageType: string | undefined): Promise<DstSnapshot> {

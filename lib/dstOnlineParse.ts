@@ -7,6 +7,22 @@ export type DstState = {
   certificate: { serial: string; issuedAt: string; url: string } | null;
   /** All 12 lessons with module and one-line goal. Older DST Online versions omit it: then []. */
   outline: DstOutlineLesson[];
+  /** Every published course with this player's status. Older DST Online versions omit it: then []. */
+  courses: DstCourse[];
+};
+
+export type DstCourse = {
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  lessonCount: number;
+  isFree: boolean;
+  priceCents: number;
+  url: string;
+  status: "active" | "completed" | "available";
+  lessonsDone: number | null;
+  lastActivity: string | null;
 };
 
 export type DstOutlineLesson = {
@@ -83,6 +99,7 @@ export function parseDstState(json: unknown): DstState | null {
   return {
     link, code, course: { title: c.title, url: c.url, totalLessons: c.totalLessons }, lessons, nextLesson, certificate,
     outline: parseOutline(json.outline),
+    courses: parseCourses(json.courses),
   };
 }
 
@@ -100,14 +117,46 @@ function parseOutline(v: unknown): DstOutlineLesson[] {
   return out.sort((a, b) => a.number - b.number);
 }
 
-export type DstSnapshot = { status: "not_eligible" } | { status: "unreachable" } | { status: "ok"; state: DstState };
+export const PROGRAM_SLUG = "complete-player-program";
+const COURSE_STATUS = new Set(["active", "completed", "available"]);
 
-/** Decides what the program snapshot shows. `code` is a freshly created code to patch in. */
-export function resolveDst(packageType: string | undefined, state: DstState | null, code: string | null): DstSnapshot {
-  if (packageType !== "complete_player_program") return { status: "not_eligible" };
-  if (!state) return { status: "unreachable" };
-  if (code && !state.link && !state.code) return { status: "ok", state: { ...state, code } };
-  return { status: "ok", state };
+/** Lenient like the outline: a bad entry or unsafe URL drops that course only. */
+function parseCourses(v: unknown): DstCourse[] {
+  if (!Array.isArray(v)) return [];
+  const out: DstCourse[] = [];
+  for (const x of v) {
+    if (
+      !isObj(x) || !isStr(x.slug) || !isStr(x.title) || !isStr(x.summary) || !isStr(x.category) ||
+      !isInt(x.lessonCount) || typeof x.isFree !== "boolean" || !isInt(x.priceCents) || !safeUrl(x.url) ||
+      !isStr(x.status) || !COURSE_STATUS.has(x.status) ||
+      !(x.lessonsDone === null || isInt(x.lessonsDone)) ||
+      !(x.lastActivity === null || isStr(x.lastActivity))
+    ) continue;
+    out.push({
+      slug: x.slug, title: x.title, summary: x.summary, category: x.category, lessonCount: x.lessonCount,
+      isFree: x.isFree, priceCents: x.priceCents, url: x.url, status: x.status as DstCourse["status"],
+      lessonsDone: x.lessonsDone as number | null, lastActivity: x.lastActivity as string | null,
+    });
+  }
+  return out;
+}
+
+/** True when the linked account already has The Complete Player Program (active or completed). */
+export function hasProgramCourse(state: DstState): boolean {
+  return state.courses.some((c) => c.slug === PROGRAM_SLUG && c.status !== "available");
+}
+
+export function priceLabel(c: DstCourse): string {
+  if (c.isFree) return "Free";
+  if (c.priceCents <= 0) return "Included with a program";
+  const d = c.priceCents / 100;
+  return Number.isInteger(d) ? `$${d}` : `$${d.toFixed(2)}`;
+}
+
+export type DstSnapshot = { status: "unreachable" } | { status: "ok"; state: DstState };
+
+export function resolveDst(state: DstState | null): DstSnapshot {
+  return state ? { status: "ok", state } : { status: "unreachable" };
 }
 
 /** Completed DST Online lessons as dated calendar inputs (Arizona dates; undated ones are skipped). */
