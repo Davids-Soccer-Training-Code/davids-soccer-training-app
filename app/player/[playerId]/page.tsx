@@ -4,6 +4,7 @@ import { ChevronRight, AlertCircle } from "lucide-react";
 
 import { requirePlayerPage } from "@/lib/requirePlayer";
 import { loadProgramFor } from "@/lib/program/data";
+import { PROGRAM_SLUG } from "@/lib/dstOnlineParse";
 import { loadDstFor, withOnlineEvents } from "@/lib/program/dst";
 import { changeFromBaseline, formatScore, type MilestoneKind } from "@/lib/program/rules";
 import { Calendar } from "@/app/ui/program/Calendar";
@@ -339,28 +340,31 @@ export default async function PlayerDashboardPage(props: {
           </section>
 
           <section className="card online-card">
-            <SectionHead title="DST Online" sub="Your at-home development course" />
-            {dst.status === "ok" && dst.state.link ? (
+            <SectionHead title="DST Online" sub="At-home lessons and drills" />
+            {dst.status === "unreachable" ? (
+              <p className="subtle">Couldn&apos;t reach DST Online right now.</p>
+            ) : dst.state.link ? (
               <>
                 <p className="subtle" style={{ marginBottom: 9 }}>
-                  Lesson {dst.state.lessons.length} of {dst.state.course.totalLessons}
-                  {dst.state.nextLesson
-                    ? ` · Next: ${dst.state.nextLesson.title}`
-                    : " · All lessons done"}
+                  {(() => {
+                    const active = dst.state.courses.filter((c) => c.status === "active").length;
+                    const program = dst.state.courses.find((c) => c.slug === PROGRAM_SLUG && c.status !== "available");
+                    const parts = [`Connected · ${active} active ${active === 1 ? "course" : "courses"}`];
+                    if (program)
+                      parts.push(
+                        `Complete Player: lesson ${dst.state.lessons.length} of ${dst.state.course.totalLessons}` +
+                          (dst.state.nextLesson ? ` · Next: ${dst.state.nextLesson.title}` : " · All lessons done"),
+                      );
+                    return parts.join(" · ");
+                  })()}
                 </p>
                 <Link className="btn ghost" href={`${base}/online`}>
                   Open DST Online <Icon name="ArrowUpRight" size={14} />
                 </Link>
               </>
-            ) : dst.status === "ok" ? (
-              <Link className="btn ghost" href={`${base}/online`}>
-                Get your DST Online code <Icon name="ArrowUpRight" size={14} />
-              </Link>
-            ) : dst.status === "unreachable" ? (
-              <p className="subtle">Couldn&apos;t reach DST Online right now.</p>
             ) : (
               <Link className="btn ghost" href={`${base}/online`}>
-                Open course <Icon name="ArrowUpRight" size={14} />
+                Connect DST Online <Icon name="ArrowUpRight" size={14} />
               </Link>
             )}
           </section>

@@ -161,21 +161,10 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  async function copy(code: string) {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  }
 
   async function unlink() {
     if (busy) return;
-    if (!window.confirm("Unlink this DST Online account? The course stays unlocked on it, and a new code appears for this player.")) return;
+    if (!window.confirm("Unlink this DST Online account? Course access stays on it, and the family can connect again from the app.")) return;
     setBusy(true);
     setError(null);
     try {
@@ -194,18 +183,7 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
   } else {
     const s = dst.state;
     if (!s.link) {
-      body = s.code ? (
-        <div className="row spread">
-          <span>
-            Code: <code>{s.code}</code>
-          </span>
-          <button type="button" className="btn" onClick={() => copy(s.code as string)}>
-            <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-          </button>
-        </div>
-      ) : (
-        <div className="subtle">Code not issued yet.</div>
-      );
+      body = <div className="subtle">Not connected yet. The family connects from the DST Online page in the app.</div>;
     } else {
       const total = s.course.totalLessons;
       const last = s.lessons.reduce<string | null>(
@@ -213,6 +191,7 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
         null,
       );
       const since = dateLabel(s.link.linkedAt);
+      const started = s.courses.filter((c) => c.status !== "available");
       body = (
         <>
           <p>
@@ -230,6 +209,18 @@ function DstCard({ playerId, dst }: { playerId: string; dst: DstSnapshot }) {
               </a>{" "}
               · issued {dateLabel(s.certificate.issuedAt)}
             </p>
+          )}
+          {started.length === 0 ? (
+            <p className="subtle">No courses started.</p>
+          ) : (
+            <ul>
+              {started.map((c) => (
+                <li key={c.slug}>
+                  {c.title} · {c.status === "completed" ? "Completed" : "Active"}
+                  {c.lessonsDone !== null ? ` · ${c.lessonsDone} of ${c.lessonCount} lessons` : ""}
+                </li>
+              ))}
+            </ul>
           )}
           <div className="form-actions">
             <button type="button" className="btn" onClick={unlink} disabled={busy}>
