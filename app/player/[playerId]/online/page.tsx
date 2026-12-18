@@ -17,7 +17,7 @@ function dateLabel(iso: string): string {
 
 export default async function PlayerOnlinePage(props: { params: Promise<{ playerId: string }> }) {
   const { playerId } = await props.params;
-  const { player } = await requirePlayerPage(playerId);
+  const { player, viewer } = await requirePlayerPage(playerId);
   const snap = await loadProgramFor(player);
   const onProgram = snap.pkg?.packageType === "complete_player_program";
   const dst = await loadDstFor(player, snap.pkg?.packageType);
@@ -49,6 +49,12 @@ export default async function PlayerOnlinePage(props: { params: Promise<{ player
                 </p>
               )}
               <div className="row online-actions"><ConnectButton playerId={playerId} /></div>
+              {viewer.kind === "staff" && (
+                <p className="subtle" style={{ marginTop: 10 }}>
+                  You&apos;re signed in as staff. Connecting links whichever DST Online account you sign in to
+                  next, so only do this for a family that asked you to.
+                </p>
+              )}
             </div>
           </section>
           {onProgram && dst.state.outline.length > 0 && (
