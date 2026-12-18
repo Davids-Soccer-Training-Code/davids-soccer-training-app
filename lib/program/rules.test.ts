@@ -65,6 +65,24 @@ test("numberSessions numbers package sessions in date order and labels first ses
   ]);
 });
 
+test("regular sessions before a package don't count toward it", () => {
+  // 5 pay-per-session privates (no package), then a 6-week package is bought.
+  const pkg = { id: 10, packageType: "6_week_1x", totalSessions: 6, coachName: null };
+  const loose = [1, 2, 3, 4, 5].map((i) =>
+    s({ sessionId: i, packageId: null, localDate: `2026-11-0${i}` }),
+  );
+  const first = s({ sessionId: 6, packageId: 10, localDate: "2026-12-01", isPast: false });
+  const all = [...loose, first];
+
+  assert.equal(pickPackage([pkg], all)?.id, 10);
+  // Usage is fed only the package's own sessions (SQL: package_id = pkg.id).
+  const pkgFlags = all.filter((x) => x.packageId === pkg.id).map((x) => x.isPast);
+  assert.deepEqual(packageUsage(6, pkgFlags), { total: 6, completed: 0, scheduled: 1, remaining: 5 });
+  assert.deepEqual(numberSessions(10, all).map((x) => x.label), [
+    "Private session", "Private session", "Private session", "Private session", "Private session", "Session 1",
+  ]);
+});
+
 test("scoreAttempts", () => {
   assert.equal(scoreAttempts([4, 7, 5], "best", "higher"), 7);
   assert.equal(scoreAttempts([18.6, 17.2, 19], "best", "lower"), 17.2);

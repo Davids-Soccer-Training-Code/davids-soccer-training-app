@@ -137,7 +137,7 @@ export async function POST(
     `;
   }
 
-  // No confirmation text here: creating the session in the CRM queues the
+  // No confirmation text here: creating the session in the CRM sends the
   // parent's "you're booked" text, and sending one from both sides would
   // double up.
 
