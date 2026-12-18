@@ -213,9 +213,10 @@ New table `ai_assist_log` (additive migration; nothing existing changes):
    - Undo, Save, Cancel, a forced error and a report type switch all work
    - report generation for a real player is tried **without saving**
 
-**Saving during tests** writes to the production database and can text a parent (new-content texts). Save
-tests use a dedicated test player whose parent is confirmed to have no app access and no phone before
-the first save. Rows written by tests are recorded first and removed by ID afterwards.
+**Saving during tests** uses the admin account: CRM parent 105 ("Admin", the only parent with app
+access) and its player 50, "David Fales". That parent's phone is the user's own, so the new-content texts
+(session note, review, test results) arrive on the user's phone, and the user sees them for real. No
+family is ever texted. Rows written by tests are recorded first and removed by ID afterwards.
 
 ## Out of scope
 
