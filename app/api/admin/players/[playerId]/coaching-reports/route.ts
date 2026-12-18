@@ -4,6 +4,7 @@ import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 import { loadPlayer } from "@/lib/playerIdentity";
 import { sql } from "@/db";
 import { closeRemindersForPlayer } from "@/lib/coachReminders";
+import { CONTENT_SMS_WINDOW, textParentNewContent } from "@/lib/parentContentSms";
 
 export async function GET(
   req: NextRequest,
@@ -69,8 +70,25 @@ export async function POST(
   // sweep, so a coach who walks back to their list sees it gone.
   await closeRemindersForPlayer(crmPlayerId);
 
-  // No parent text: the player-facing reports page was removed on 2026-12-16,
-  // so there is nothing to link to until the new reports view exists.
+  // Tell the parent there's something new to read. Session notes and reviews
+  // count separately, and only the first of a kind within the window texts, so
+  // back-filling a stack of notes sends one message, not one per note.
+  const isNote = type === "blurb";
+  const earlier = (await sql`
+    SELECT 1 FROM player_coaching_reports
+    WHERE crm_player_id = ${crmPlayerId}
+      AND id <> ${report.id as string}
+      AND (type = 'blurb') = ${isNote}
+      AND created_at < ${report.created_at as string}::timestamptz
+      AND created_at >= ${report.created_at as string}::timestamptz - (${CONTENT_SMS_WINDOW})::interval
+    LIMIT 1
+  `) as unknown as unknown[];
+  if (earlier.length === 0) {
+    await textParentNewContent(
+      crmPlayerId,
+      isNote ? { kind: "session_note" } : { kind: "review", reviewType: type as "baseline" | "progress" | "final" },
+    );
+  }
 
   return Response.json({ report }, { status: 201 });
 }

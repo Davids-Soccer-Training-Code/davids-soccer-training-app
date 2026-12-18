@@ -117,7 +117,7 @@ export function ProfileTab({ player, crmContactUrl }: { player: AdminPlayer; crm
   return (
     <div className="stack">
       <form className="card" onSubmit={save}>
-        <SectionHead title="Player details" sub="Saving texts the parent that the profile was updated." />
+        <SectionHead title="Player details" />
         <div className="form-grid">
           <div className="field">
             <label className="field-label" htmlFor="pf-position">Position</label>

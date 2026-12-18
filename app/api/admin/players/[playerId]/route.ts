@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 
 import { assertAdmin } from "@/lib/adminAuth";
 import { sql } from "@/db";
-import { getPlayerContact, fireAdminSms } from "@/lib/adminSms";
 import { parseCrmPlayerId } from "@/lib/playerIdentityRules";
 import { calculateAgeFromBirthdate } from "@/lib/playerAge";
 import { loadPlayer, type PlayerIdentity } from "@/lib/playerIdentity";
@@ -143,15 +142,6 @@ export async function PATCH(
 
   const fresh = await loadPlayer(crmPlayerId);
   if (!fresh) return new Response("Not found", { status: 404 });
-
-  const contact = await getPlayerContact(crmPlayerId);
-  if (contact?.phone) {
-    const appUrl = process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
-    fireAdminSms(
-      contact.phone,
-      `Hi! Coach David just updated ${contact.player_name}'s profile. View it here: ${appUrl}/player/${playerId}`
-    );
-  }
 
   return Response.json({ player: toResponse(fresh) });
 }
