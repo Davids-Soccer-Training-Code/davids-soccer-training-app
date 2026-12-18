@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "@/db";
 import { appUrl } from "@/lib/appUrl";
 import { sendSmsViaTwilio } from "@/lib/twilio";
+import { firstName, wrapParentSms } from "@/lib/bookingConfirmSms";
 
 // Texts a parent when something new is waiting for them on their player's
 // page: a session note, a development review, test results or a film analysis.
@@ -29,21 +30,23 @@ const REVIEW_LABEL = {
 
 type Contact = { phone: string | null; app_enabled: boolean; player_name: string };
 
-function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] || name.trim();
-}
-
-function buildMessage(content: ParentContent, player: string, playerId: number): string {
+function buildMessage(content: ParentContent, player: string, playerId: number): string[] {
   const base = `/player/${playerId}`;
   switch (content.kind) {
     case "session_note":
-      return `New session notes for ${player} are up. Read them here: ${appUrl(`${base}/training`)}`;
+      return [
+        `📝 New session notes are in for ${player}! See what we worked on and what's next:`,
+        appUrl(`${base}/training`),
+      ];
     case "review":
-      return `${player}'s ${REVIEW_LABEL[content.reviewType]} is ready. Read it here: ${appUrl(`${base}/reviews`)}`;
+      return [
+        `📊 ${player}'s ${REVIEW_LABEL[content.reviewType]} is ready! A great look at how things are going:`,
+        appUrl(`${base}/reviews`),
+      ];
     case "tests":
-      return `New test results for ${player} were just added. See their progress: ${appUrl(`${base}/progress`)}`;
+      return [`📈 New test results just landed for ${player}! Check out the progress:`, appUrl(`${base}/progress`)];
     case "film":
-      return `Your film analysis for ${player} is ready. Watch it here: ${appUrl(`${base}/film`)}`;
+      return [`🎥 ${player}'s film analysis is ready! Grab the popcorn and take a look:`, appUrl(`${base}/film`)];
   }
 }
 
@@ -63,10 +66,9 @@ export async function textParentNewContent(crmPlayerId: number, content: ParentC
     const contact = rows[0];
     if (!contact?.phone || contact.app_enabled !== true) return;
 
-    await sendSmsViaTwilio(
-      `Davids Soccer Training: ${buildMessage(content, firstName(contact.player_name), crmPlayerId)}`,
-      { to: contact.phone }
-    );
+    await sendSmsViaTwilio(wrapParentSms(buildMessage(content, firstName(contact.player_name), crmPlayerId)), {
+      to: contact.phone,
+    });
   } catch (e) {
     console.error("[parentContentSms] failed", e);
   }

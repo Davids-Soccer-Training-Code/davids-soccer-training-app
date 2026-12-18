@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { sql } from "@/db";
 import { sendSmsViaTwilio } from "@/lib/twilio";
+import { sendBookingRequestReceivedSms } from "@/lib/bookingConfirmSms";
 import { slotsForDate, COACH_LABELS, COACH_SLUGS } from "@/lib/bookingSchedule";
 import { getCoachSchedule, getHorizonMonths, getCoachPhone } from "@/lib/coaches";
 
@@ -281,6 +282,16 @@ export async function POST(req: NextRequest) {
     `Review: ${baseUrl}/admin/booking-requests`,
     { to: "+17206122979" }
   ).catch(() => {});
+
+  // And let the parent know it landed.
+  await sendBookingRequestReceivedSms({
+    parent_name,
+    player_name,
+    phone: phone && typeof phone === "string" ? phone.trim() || null : null,
+    coach,
+    slot_date,
+    slot_start,
+  });
 
   // Also text the assigned coach (Simon/Simpson) — no link, just the details.
   // David is the owner and already gets the message above.

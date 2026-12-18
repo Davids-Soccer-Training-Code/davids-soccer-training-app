@@ -3,7 +3,6 @@ import { NextRequest } from "next/server";
 import { sql } from "@/db";
 import { assertAdmin } from "@/lib/adminAuth";
 import { assertOwnerAccess } from "@/lib/ownerGate";
-import { sendBookingConfirmationSms } from "@/lib/bookingConfirmSms";
 import {
   createCrmSession,
   DEFAULT_BOOKING_ADDRESS,
@@ -138,7 +137,9 @@ export async function POST(
     `;
   }
 
-  await sendBookingConfirmationSms(row);
+  // No confirmation text here: creating the session in the CRM queues the
+  // parent's "you're booked" text, and sending one from both sides would
+  // double up.
 
   return Response.json({
     ok: true,
