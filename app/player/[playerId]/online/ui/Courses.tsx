@@ -5,7 +5,7 @@ import { Icon } from "@/app/ui/program/Icon";
 function CourseCard({ c }: { c: DstCourse }) {
   const pct = c.lessonsDone !== null && c.lessonCount > 0 ? Math.round((c.lessonsDone / c.lessonCount) * 100) : null;
   return (
-    <a className={`card course-card ${c.status}`} href={c.url} target="_blank" rel="noopener noreferrer">
+    <a className={`card course-card course-${c.status}`} href={c.url} target="_blank" rel="noopener noreferrer">
       <div className="row spread">
         <span className="course-cat">{c.category}</span>
         {c.status === "active" && <span className="pill teal"><span className="dot" /> Active</span>}

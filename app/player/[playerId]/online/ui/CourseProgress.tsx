@@ -109,12 +109,10 @@ export function ModuleList({
 /** Connected view: progress header, up-next lesson, modules, certificate. */
 export function CourseProgress({
   state,
-  since,
   lastActivity,
   doneDates,
 }: {
   state: DstState & { link: NonNullable<DstState["link"]> };
-  since: string;
   lastActivity: string | null;
   doneDates: Map<number, string>;
 }) {
@@ -130,13 +128,9 @@ export function CourseProgress({
     <>
       <section className="card hero online-hero">
         <div>
-          <div className="program-label"><Icon name="GraduationCap" size={14} /> DST ONLINE · CONNECTED</div>
+          <div className="program-label"><Icon name="GraduationCap" size={14} /> YOUR PROGRAM COURSE</div>
           <h2>{state.course.title}</h2>
-          <p>
-            Connected to {state.link.email}
-            {since ? ` · since ${since}` : ""}
-            {lastActivity ? ` · last activity ${lastActivity}` : ""}
-          </p>
+          <p>{lastActivity ? `Last activity ${lastActivity}` : "Not started yet"}</p>
           <div className="row online-actions">
             {!allDone && nextNumber && !next && (
               <a className="btn primary" href={nextHref} target="_blank" rel="noopener noreferrer">

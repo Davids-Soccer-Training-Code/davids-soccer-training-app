@@ -81,10 +81,8 @@ export default async function PlayerOnlinePage(props: { params: Promise<{ player
             <YourCourses courses={s.courses} />
             {enrolledInProgram && (
               <>
-                <div className="section-intro"><h2>The Complete Player Program</h2></div>
                 <CourseProgress
                   state={{ ...s, link }}
-                  since={dateLabel(link.linkedAt)}
                   lastActivity={last ? dateLabel(last) : null}
                   doneDates={new Map(s.lessons.map((l) => [l.number, dateLabel(l.completedAt)]))}
                 />
