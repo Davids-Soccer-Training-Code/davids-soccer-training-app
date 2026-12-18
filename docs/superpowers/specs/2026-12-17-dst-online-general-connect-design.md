@@ -85,19 +85,31 @@ call, so a failing call does not repeat on every render.
 
 ```sql
 CREATE TABLE IF NOT EXISTS dst_connect_tokens (
-  token_hash     TEXT PRIMARY KEY,
-  app_player_id  INTEGER NOT NULL,
-  first_name     TEXT NOT NULL DEFAULT '',
-  program        BOOLEAN NOT NULL DEFAULT FALSE,
-  expires_at     TIMESTAMPTZ NOT NULL,
-  used_at        TIMESTAMPTZ,
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+  token_hash      TEXT PRIMARY KEY,
+  app_player_id   INTEGER NOT NULL,
+  first_name      TEXT NOT NULL DEFAULT '',
+  program         BOOLEAN NOT NULL DEFAULT FALSE,
+  expires_at      TIMESTAMPTZ NOT NULL,
+  used_at         TIMESTAMPTZ,
+  used_by_user_id UUID REFERENCES dst_users(id) ON DELETE SET NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS dst_connect_tokens_player_idx ON dst_connect_tokens (app_player_id);
+
+-- A link is now per player, not per course.
 ALTER TABLE dst_app_links ALTER COLUMN course_id DROP NOT NULL;
+DROP INDEX IF EXISTS dst_app_links_player_uidx;
+DROP INDEX IF EXISTS dst_app_links_user_uidx;
+CREATE UNIQUE INDEX IF NOT EXISTS dst_app_links_player_active_uidx
+  ON dst_app_links (app_player_id) WHERE unlinked_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS dst_app_links_user_active_uidx
+  ON dst_app_links (user_id) WHERE unlinked_at IS NULL;
 ```
 
-Purely additive; no existing rows change.
+No existing rows change. The old unique indexes were per (player, course) and (account, course); with
+`course_id` now optional they would not stop duplicates, so they become per player and per account.
+On 2026-12-17 there is one active link in total, so the new indexes cannot conflict. Every query on
+`dst_app_links` stops filtering by `course_id`.
 
 ## 2. What the app shows
 
