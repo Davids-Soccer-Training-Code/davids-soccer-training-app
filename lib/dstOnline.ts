@@ -1,7 +1,7 @@
 import "server-only";
 import { revalidateTag } from "next/cache";
 
-import { parseDstState, type DstState } from "./dstOnlineParse";
+import { connectUrlFrom, parseDstState, type DstState } from "./dstOnlineParse";
 
 const base = () => process.env.DST_ONLINE_URL?.replace(/\/$/, "");
 
@@ -87,13 +87,8 @@ export async function startDstConnect(
   if (!res.ok) return null;
   const j: unknown = await res.json().catch(() => null);
   const url = typeof j === "object" && j !== null ? (j as { url?: unknown }).url : undefined;
-  const allowed = base();
-  if (typeof url !== "string" || !allowed) return null;
-  try {
-    return new URL(url).origin === new URL(allowed).origin ? { url } : null;
-  } catch {
-    return null;
-  }
+  const safe = connectUrlFrom(url, base());
+  return safe ? { url: safe } : null;
 }
 
 const GRANT_TTL_MS = 60_000;

@@ -167,3 +167,19 @@ export function onlineLessonDates(dst: DstSnapshot): { number: number; title: st
     return date ? [{ number: l.number, title: l.title, date }] : [];
   });
 }
+
+/**
+ * The connect link to send the family to: always on our own DST Online address, carrying only the
+ * one-time token from DST Online's reply. Null if the reply has no well-formed /connect/<token>.
+ */
+export function connectUrlFrom(reply: unknown, dstBase: string | undefined): string | null {
+  if (typeof reply !== "string" || !dstBase) return null;
+  let path: string;
+  try {
+    path = new URL(reply).pathname;
+  } catch {
+    return null;
+  }
+  const m = /^\/connect\/([A-Za-z0-9_-]{43})$/.exec(path);
+  return m ? `${dstBase.replace(/\/+$/, "")}/connect/${m[1]}` : null;
+}

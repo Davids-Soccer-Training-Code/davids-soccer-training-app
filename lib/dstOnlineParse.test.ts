@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arizonaDate, hasProgramCourse, onlineLessonDates, parseDstState, priceLabel, resolveDst } from "./dstOnlineParse";
+import { arizonaDate, connectUrlFrom, hasProgramCourse, onlineLessonDates, parseDstState, priceLabel, resolveDst } from "./dstOnlineParse";
 
 const valid = () => ({
   link: { email: "pa***@gmail.com", linkedAt: "2026-12-01T10:00:00Z" },
@@ -119,4 +119,15 @@ test("resolveDst", () => {
   const s = parseDstState(validJson());
   assert.ok(s);
   assert.deepEqual(resolveDst(s), { status: "ok", state: s });
+});
+
+test("connectUrlFrom keeps only the token and uses our own DST address", () => {
+  const tok = "Gtv-Q4Fr9NKdfUS27_LAXqh3bDTOqoAuJ60lT0xhV4o";
+  const ours = "https://online.davidssoccertraining.com";
+  assert.equal(connectUrlFrom(`https://dst-online.vercel.app/connect/${tok}`, ours), `${ours}/connect/${tok}`);
+  assert.equal(connectUrlFrom(`${ours}/connect/${tok}`, `${ours}/`), `${ours}/connect/${tok}`);
+  for (const bad of [null, 42, "not a url", `https://evil.test/login?next=/connect/${tok}`, `${ours}/connect/short`, `${ours}/connect/${tok}/x`]) {
+    assert.equal(connectUrlFrom(bad, ours), null);
+  }
+  assert.equal(connectUrlFrom(`${ours}/connect/${tok}`, undefined), null);
 });
