@@ -55,16 +55,36 @@ function parse(text: string, check: (raw: unknown) => Checked): Checked {
 
 const add = (a: Usage, b: Usage): Usage => ({ input: a.input + b.input, output: a.output + b.output, reasoning: a.reasoning + b.reasoning });
 
+export type AskResult = {
+  outcome: "ok" | "retried_ok" | "invalid" | "error" | "timeout";
+  answer: Good | null;
+  usage: Usage;
+  error: string | null;
+};
+
+// A throw from the first call propagates (nothing was spent that we know of).
+// A throw from the retry keeps the first call's usage so it still gets logged.
 export async function askWithRetry(
   call: ModelCall,
   check: (raw: unknown) => Checked,
-): Promise<{ outcome: "ok" | "retried_ok" | "invalid"; answer: Good | null; usage: Usage; error: string | null }> {
+  opts: { isTimeout?: (err: unknown) => boolean } = {},
+): Promise<AskResult> {
   const first = await call(null);
   const firstChecked = parse(first.text, check);
   if (firstChecked.ok) return { outcome: "ok", answer: firstChecked, usage: first.usage, error: null };
 
   const note = `Your last answer was rejected: ${firstChecked.error}. Answer again, following the required shape and the rules exactly.`;
-  const second = await call(note);
+  let second: Awaited<ReturnType<ModelCall>>;
+  try {
+    second = await call(note);
+  } catch (err) {
+    return {
+      outcome: opts.isTimeout?.(err) ? "timeout" : "error",
+      answer: null,
+      usage: first.usage,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
   const secondChecked = parse(second.text, check);
   const usage = add(first.usage, second.usage);
   if (secondChecked.ok) return { outcome: "retried_ok", answer: secondChecked, usage, error: null };

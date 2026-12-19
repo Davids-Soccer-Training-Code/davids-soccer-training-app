@@ -139,10 +139,12 @@ export function AddReportForm({
   const ai = useAiAssist({
     playerId,
     target: { form: "report", reportType: type },
+    reportId: existing?.id,
     getCurrent: () => aiFieldsFromDraft(type, title, date, content),
     apply: (f) => {
       setTitle(String(f.title ?? ""));
-      if (typeof f.report_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.report_date)) setDate(f.report_date);
+      // "" too: undoing a reply restores a date the coach had cleared.
+      if (typeof f.report_date === "string" && (f.report_date === "" || /^\d{4}-\d{2}-\d{2}$/.test(f.report_date))) setDate(f.report_date);
       const rest: Record<string, unknown> = { ...f };
       delete rest.title;
       delete rest.report_date;

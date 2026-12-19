@@ -124,3 +124,24 @@ test("parseAssistRequest validates the request body", () => {
   assert.equal(parseAssistRequest({ form: "test", messages: [{ role: "coach", text: "x" }], current: [] }).ok, false, "current must be an object");
   assert.equal(parseAssistRequest({ form: "nope", messages: [{ role: "coach", text: "x" }], current: {} }).ok, false);
 });
+
+test("parseAssistRequest caps the form size", () => {
+  const msg = [{ role: "coach", text: "x" }];
+  assert.ok(parseAssistRequest({ form: "test", messages: msg, current: { notes: "a".repeat(19000) } }).ok);
+  const big = parseAssistRequest({ form: "test", messages: msg, current: { notes: "a".repeat(20001) } });
+  assert.equal(big.ok, false);
+  assert.equal(!big.ok && big.error, "Form is too large");
+});
+
+test("parseAssistRequest takes an optional report id for reports only", () => {
+  const msg = [{ role: "coach", text: "x" }];
+  const id = "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d";
+  const ok = parseAssistRequest({ form: "report", reportType: "blurb", reportId: id, messages: msg, current: {} });
+  assert.ok(ok.ok);
+  assert.equal(ok.value.reportId, id);
+  const none = parseAssistRequest({ form: "report", reportType: "blurb", messages: msg, current: {} });
+  assert.ok(none.ok);
+  assert.equal(none.value.reportId, null);
+  assert.equal(parseAssistRequest({ form: "report", reportType: "blurb", reportId: "nope", messages: msg, current: {} }).ok, false);
+  assert.equal(parseAssistRequest({ form: "test", reportId: id, messages: msg, current: {} }).ok, false);
+});

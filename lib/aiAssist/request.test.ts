@@ -49,3 +49,36 @@ test("askWithRetry gives up after the second bad answer, including bad JSON", as
   assert.equal(r.answer, null);
   assert.ok(r.error);
 });
+
+test("askWithRetry keeps the first call's usage when the retry throws", async () => {
+  let n = 0;
+  const call: ModelCall = async () => {
+    n += 1;
+    if (n === 1) return { text: bad, usage };
+    throw new Error("socket hang up");
+  };
+  const r = await askWithRetry(call, check);
+  assert.equal(r.outcome, "error");
+  assert.equal(r.answer, null);
+  assert.deepEqual(r.usage, usage);
+  assert.equal(r.error, "socket hang up");
+});
+
+test("askWithRetry reports a retry timeout via isTimeout", async () => {
+  class Late extends Error {}
+  let n = 0;
+  const call: ModelCall = async () => {
+    n += 1;
+    if (n === 1) return { text: "not json", usage };
+    throw new Late("no time left to retry");
+  };
+  const r = await askWithRetry(call, check, { isTimeout: (e) => e instanceof Late });
+  assert.equal(r.outcome, "timeout");
+  assert.deepEqual(r.usage, usage);
+  assert.equal(r.error, "no time left to retry");
+});
+
+test("askWithRetry lets a first-call throw propagate", async () => {
+  const call: ModelCall = async () => { throw new Error("boom"); };
+  await assert.rejects(askWithRetry(call, check), /boom/);
+});

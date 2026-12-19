@@ -22,7 +22,10 @@
 .dst .ai-composer textarea { width: 100%; min-height: 64px; resize: vertical; border: 1px solid #e4d8f6; border-radius: 10px;
   padding: 9px 10px; font: inherit; font-size: 13px; background: #fff; color: var(--ink); }
 .dst .ai-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dst .ai-thinking { font-size: 12px; color: var(--purple); }
+.dst .ai-thinking { font-size: 12px; color: var(--purple); display: inline-flex; align-items: center; gap: 8px; }
+.dst .ai-stop { font-size: 11px; font-weight: 650; color: var(--purple); text-decoration: underline; }
+/* Unstarted layout: composer above the form, with a gap so the form's heading doesn't touch it. */
+.dst .ai-composer-wrap { margin-top: 14px; margin-bottom: 14px; }
 .dst .btn.ai { background: var(--purple); border-color: var(--purple); color: #fff; }
 .dst .btn.ai:hover { background: #7543b3; }
 .dst .btn.ai:disabled { opacity: .55; cursor: default; }

@@ -10,8 +10,7 @@ function Composer({ ai, placeholder, compact }: { ai: AiAssist; placeholder: str
   const [text, setText] = useState("");
   const submit = () => {
     if (!text.trim() || ai.busy) return;
-    ai.send(text);
-    setText("");
+    if (ai.send(text)) setText("");
   };
   return (
     <div className="ai-composer">
@@ -34,7 +33,12 @@ function Composer({ ai, placeholder, compact }: { ai: AiAssist; placeholder: str
         disabled={ai.busy}
       />
       <div className="ai-composer-foot">
-        <span className="ai-thinking" aria-live="polite">{ai.busy ? `Thinking… ${ai.elapsed}s` : ""}</span>
+        <span className="ai-thinking" aria-live="polite">
+          {ai.busy ? `Thinking… ${ai.elapsed}s` : ""}
+          {ai.busy && (
+            <button type="button" className="ai-stop" onClick={ai.stop}>Stop</button>
+          )}
+        </span>
         <button type="button" className="btn ai small" onClick={submit} disabled={ai.busy || !text.trim()}>
           <Sparkles size={13} /> {compact ? "Send" : "Ask AI"}
         </button>
@@ -82,7 +86,7 @@ export function AiAssistPanel({
             <div className="ai-thread">
               {ai.messages.map((m, i) => {
                 const canUndo = i === undoIndex;
-                const canRetry = m.failed && lastFailed && i === ai.messages.length - 1;
+                const canRetry = m.failed && !m.notice && lastFailed && i === ai.messages.length - 1;
                 return (
                   <div key={i} className={`ai-msg ${m.role}${m.failed ? " failed" : ""}`}>
                     {m.role === "ai" ? "✨ " : ""}
@@ -107,7 +111,7 @@ export function AiAssistPanel({
         </>
       ) : (
         <>
-          <div key="composer" style={{ marginTop: 14 }}>
+          <div key="composer" className="ai-composer-wrap">
             <Composer ai={ai} placeholder={placeholder} />
           </div>
           {form}

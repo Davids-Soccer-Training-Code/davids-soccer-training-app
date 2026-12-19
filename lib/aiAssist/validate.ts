@@ -107,11 +107,19 @@ export function checkAnswer(t: AiTarget, raw: unknown, ctx: { attempts?: number 
 }
 
 export type AssistMessage = { role: "coach" | "ai"; text: string };
-export type AssistRequest = { target: AiTarget; testId: string | null; messages: AssistMessage[]; current: AiFields };
+export type AssistRequest = {
+  target: AiTarget;
+  testId: string | null;
+  // The report being edited, left out of the "earlier reports" context.
+  reportId: string | null;
+  messages: AssistMessage[];
+  current: AiFields;
+};
 
 const REPORT_TYPES: ReportType[] = ["blurb", "baseline", "progress", "final"];
 const MAX_MESSAGES = 40;
 const MAX_TEXT = 4000;
+const MAX_CURRENT = 20000;
 
 export function parseAssistRequest(body: unknown): { ok: true; value: AssistRequest } | { ok: false; error: string } {
   if (!isRecord(body)) return { ok: false, error: "Invalid request" };
@@ -130,6 +138,12 @@ export function parseAssistRequest(body: unknown): { ok: true; value: AssistRequ
     testId = body.testId;
   }
 
+  let reportId: string | null = null;
+  if (body.reportId !== undefined && body.reportId !== null) {
+    if (target.form !== "report" || typeof body.reportId !== "string" || !isUuid(body.reportId)) return { ok: false, error: "Invalid report" };
+    reportId = body.reportId;
+  }
+
   if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > MAX_MESSAGES) {
     return { ok: false, error: "Invalid conversation" };
   }
@@ -145,5 +159,6 @@ export function parseAssistRequest(body: unknown): { ok: true; value: AssistRequ
   if (messages[messages.length - 1].role !== "coach") return { ok: false, error: "The last message must be the coach's" };
 
   if (!isRecord(body.current)) return { ok: false, error: "Invalid form values" };
-  return { ok: true, value: { target, testId, messages, current: body.current } };
+  if (JSON.stringify(body.current).length > MAX_CURRENT) return { ok: false, error: "Form is too large" };
+  return { ok: true, value: { target, testId, reportId, messages, current: body.current } };
 }

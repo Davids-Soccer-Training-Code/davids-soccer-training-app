@@ -12,7 +12,12 @@ function arizonaToday(): string {
 
 export type Loaded = { ok: true; context: string; attempts?: number } | { ok: false; reply: string };
 
-export async function loadAssistContext(crmPlayerId: number, target: AiTarget, testId: string | null): Promise<Loaded> {
+export async function loadAssistContext(
+  crmPlayerId: number,
+  target: AiTarget,
+  testId: string | null,
+  reportId: string | null = null,
+): Promise<Loaded> {
   if (target.form === "test") return { ok: true, context: buildTestContext() };
 
   if (target.form === "score") {
@@ -33,7 +38,8 @@ export async function loadAssistContext(crmPlayerId: number, target: AiTarget, t
     ok: true,
     context: buildReportContext(
       { name: player.name, age: player.age, position: player.position, secondaryPosition: player.secondaryPosition, dominantFoot: player.dominantFoot, team: player.team },
-      snap,
+      // When editing, the report itself isn't an "earlier report".
+      reportId ? { ...snap, reports: snap.reports.filter((r) => r.id !== reportId) } : snap,
       target.reportType,
     ),
   };

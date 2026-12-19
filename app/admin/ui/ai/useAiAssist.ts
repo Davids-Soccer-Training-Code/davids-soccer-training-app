@@ -4,15 +4,20 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { changedPaths } from "@/lib/aiAssist/fields";
 import type { AiFields, AiTarget } from "@/lib/aiAssist/schemas";
 
-export type AiChatMessage = { role: "coach" | "ai"; text: string; snapshot?: AiFields; failed?: boolean; undone?: boolean };
+// notice: a local note (never sent, no Retry), e.g. "this chat is getting long".
+export type AiChatMessage = {
+  role: "coach" | "ai"; text: string; snapshot?: AiFields; failed?: boolean; undone?: boolean; notice?: boolean;
+};
 
 export type AiAssist = {
   messages: AiChatMessage[];
   busy: boolean;
   elapsed: number;
   started: boolean;
-  send: (text: string) => void;
+  // false when the message wasn't sent (busy, empty, or the chat is too long).
+  send: (text: string) => boolean;
   retry: () => void;
+  stop: () => void;
   undo: (index: number) => void;
   reset: () => void;
   touch: (path: string) => void;
@@ -22,11 +27,16 @@ export type AiAssist = {
 
 // The client stops waiting a little before the route's 300 s limit.
 const CLIENT_TIMEOUT_MS = 270_000;
+// The server takes at most 40 messages; stop one short so the coach's next
+// message still fits.
+const MAX_SENT_BEFORE_NEW = 39;
+const sendable = (history: AiChatMessage[]) => history.filter((m) => !m.failed && !m.notice);
 
 export function useAiAssist(opts: {
   playerId: string;
   target: AiTarget;
   testId?: string;
+  reportId?: string;
   getCurrent: () => AiFields;
   apply: (fields: AiFields) => void;
 }): AiAssist {
@@ -60,7 +70,7 @@ export function useAiAssist(opts: {
   }, [busy]);
 
   const request = useCallback(async (history: AiChatMessage[]) => {
-    const { playerId, target, testId, getCurrent } = optsRef.current;
+    const { playerId, target, testId, reportId, getCurrent } = optsRef.current;
     const controller = new AbortController();
     abortRef.current = controller;
     const timer = setTimeout(() => controller.abort("timeout"), CLIENT_TIMEOUT_MS);
@@ -77,7 +87,8 @@ export function useAiAssist(opts: {
           form: target.form,
           reportType: target.form === "report" ? target.reportType : undefined,
           testId,
-          messages: history.filter((m) => !m.failed).map(({ role, text }) => ({ role, text })),
+          reportId,
+          messages: sendable(history).map(({ role, text }) => ({ role, text })),
           current: getCurrent(),
         }),
       });
@@ -97,7 +108,7 @@ export function useAiAssist(opts: {
         aiMessage = { role: "ai", text: data.reply || "Something went wrong on my end. Try again.", failed: true };
       }
     } catch (e) {
-      if (controller.signal.aborted && controller.signal.reason !== "timeout") return; // unmounted or reset
+      if (controller.signal.aborted && controller.signal.reason !== "timeout") return; // unmounted, reset or stopped
       aiMessage = {
         role: "ai",
         text: authExpired
@@ -121,15 +132,24 @@ export function useAiAssist(opts: {
 
   const send = useCallback((text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || abortRef.current) return;
-    const next = [...messagesRef.current, { role: "coach" as const, text: trimmed }];
+    if (!trimmed || abortRef.current) return false;
+    const prev = messagesRef.current;
+    if (sendable(prev).length >= MAX_SENT_BEFORE_NEW) {
+      if (!prev[prev.length - 1]?.notice) {
+        commit([...prev, { role: "ai", text: "This chat is getting long. Start over to keep going.", notice: true }]);
+      }
+      return false;
+    }
+    const next = [...prev, { role: "coach" as const, text: trimmed }];
     commit(next);
     void request(next);
+    return true;
   }, [request, commit]);
 
   const retry = useCallback(() => {
     if (abortRef.current) return;
     const prev = messagesRef.current;
+    if (prev[prev.length - 1]?.notice) return;
     const next = prev[prev.length - 1]?.failed ? prev.slice(0, -1) : prev;
     commit(next);
     void request(next);
@@ -152,6 +172,17 @@ export function useAiAssist(opts: {
     setBusy(false);
   }, [commit]);
 
+  // Cancel the request in flight. Clearing abortRef first marks it superseded,
+  // so a late response can't apply fields or add a reply.
+  const stop = useCallback(() => {
+    const controller = abortRef.current;
+    if (!controller) return;
+    abortRef.current = null;
+    controller.abort("stop");
+    setBusy(false);
+    commit([...messagesRef.current, { role: "ai", text: "Stopped.", failed: true }]);
+  }, [commit]);
+
   const touch = useCallback((path: string) => {
     setChanged((prev) => {
       if (![...prev].some((p) => p === path || p.startsWith(`${path}.`))) return prev;
@@ -166,7 +197,7 @@ export function useAiAssist(opts: {
 
   return {
     messages, busy, elapsed, started: messages.length > 0,
-    send, retry, undo, reset, touch, isChanged,
+    send, retry, stop, undo, reset, touch, isChanged,
     hl: (path: string) => (isChanged(path) ? " ai-filled" : ""),
   };
 }
