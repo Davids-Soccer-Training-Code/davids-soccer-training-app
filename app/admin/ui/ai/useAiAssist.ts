@@ -77,6 +77,7 @@ export function useAiAssist(opts: {
     setBusy(true);
     let aiMessage: AiChatMessage;
     let authExpired = false;
+    let badRequest = false;
     let superseded = false;
     try {
       const res = await fetch(`/api/admin/players/${playerId}/ai-assist`, {
@@ -96,8 +97,11 @@ export function useAiAssist(opts: {
         authExpired = true;
         throw new Error(`Not authorized (${res.status})`);
       }
+      if (res.status === 400) badRequest = true;
       if (!res.ok) throw new Error((await res.text()) || `Request failed (${res.status})`);
       const data = (await res.json()) as { ok: boolean; reply: string; fields?: AiFields };
+      // Stopped or reset while the body was still arriving: don't touch the form.
+      if (abortRef.current !== controller) return;
       if (data.ok && data.fields) {
         // Read the latest form state and setter: the coach may have edited during the await.
         const before = optsRef.current.getCurrent();
@@ -113,7 +117,9 @@ export function useAiAssist(opts: {
         role: "ai",
         text: authExpired
           ? "Your sign-in expired. Refresh the page and sign in again."
-          : controller.signal.reason === "timeout" ? "That took too long, try again." : "Something went wrong on my end. Try again.",
+          : badRequest
+            ? "I couldn't read that request. Start over and try again."
+            : controller.signal.reason === "timeout" ? "That took too long, try again." : "Something went wrong on my end. Try again.",
         failed: true,
       };
       console.error("[aiAssist]", e);
