@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import "@/app/ui/program/program.css";
+import { AiAssistPanel } from "@/app/admin/ui/ai/AiAssistPanel";
+import { useAiAssist } from "@/app/admin/ui/ai/useAiAssist";
+import type { AiFields } from "@/lib/aiAssist/schemas";
 import { useReminderReturn } from "@/lib/useReminderReturn";
 import {
   BASELINE_FIELDS,
@@ -12,6 +15,7 @@ import {
   PROGRESS_SUMMARY_FIELDS,
   REPORT_LABEL,
   normalizeReportContentForSave,
+  toStringList,
   type ReportType,
 } from "@/lib/coachingReports";
 
@@ -64,6 +68,27 @@ function draftFromStored(type: ReportType, content: Record<string, unknown>): Re
   return draft;
 }
 
+// The form's flat draft -> the AI's field shape (lists as arrays, ratings as
+// numbers), so the AI sees exactly what the coach sees.
+function aiFieldsFromDraft(type: ReportType, title: string, date: string, content: Record<string, unknown>): AiFields {
+  const out: AiFields = { title, report_date: date };
+  if (type === "blurb") {
+    out.text = String(content.text ?? "");
+    return out;
+  }
+  if (type === "baseline") {
+    for (const f of BASELINE_FIELDS) out[f.key] = f.list ? toStringList(content[f.key]) : String(content[f.key] ?? "");
+    return out;
+  }
+  for (const s of PROGRESS_SKILLS) {
+    const area = (content[s.key] as Record<string, unknown>) ?? {};
+    const rating = Number(area.rating);
+    out[s.key] = { rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null, notes: String(area.notes ?? "") };
+  }
+  for (const f of PROGRESS_SUMMARY_FIELDS) out[f.key] = String(content[f.key] ?? "");
+  return out;
+}
+
 export function AddReportForm({
   playerId,
   playerName,
@@ -111,7 +136,22 @@ export function AddReportForm({
       [skill]: { ...((prev[skill] as Record<string, unknown>) ?? {}), [field]: value },
     }));
 
+  const ai = useAiAssist({
+    playerId,
+    target: { form: "report", reportType: type },
+    getCurrent: () => aiFieldsFromDraft(type, title, date, content),
+    apply: (f) => {
+      setTitle(String(f.title ?? ""));
+      if (typeof f.report_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.report_date)) setDate(f.report_date);
+      const rest: Record<string, unknown> = { ...f };
+      delete rest.title;
+      delete rest.report_date;
+      setContent(draftFromStored(type, rest));
+    },
+  });
+
   function switchType(next: ReportType) {
+    ai.reset();
     setType(next);
     setContent({});
   }
@@ -183,6 +223,7 @@ export function AddReportForm({
               setSaved(false);
               setTitle("");
               setContent({});
+              ai.reset();
             }}
           >
             Write another
@@ -192,8 +233,14 @@ export function AddReportForm({
     );
   }
 
+  const placeholder =
+    type === "blurb"
+      ? 'e.g. "Worked on receiving across the body and scanning. Much better first touch on the left. Next: play faster out of pressure."'
+      : 'e.g. "Big jump in weak-foot passing, still hesitant 1v1. Keep pushing shooting technique." The AI uses everything on file too.';
+
   return (
     <div className="dst">
+      <AiAssistPanel ai={ai} placeholder={placeholder}>
       {/* Embedded (onDone): the host page chose the type and supplies the
           card, so no picker and no second border. */}
       <form onSubmit={submit} className={onDone ? undefined : "card"}>
@@ -204,7 +251,7 @@ export function AddReportForm({
         ) : (
           <div className="seg" role="group" aria-label="Report type">
             {(Object.keys(REPORT_LABEL) as ReportType[]).map((t) => (
-              <button key={t} type="button" aria-pressed={t === type} onClick={() => switchType(t)} disabled={busy}>
+              <button key={t} type="button" aria-pressed={t === type} onClick={() => switchType(t)} disabled={busy || ai.busy}>
                 {REPORT_LABEL[t]}
               </button>
             ))}
@@ -212,56 +259,56 @@ export function AddReportForm({
         )}
 
         <div className="form-grid" style={{ marginTop: 16 }}>
-          <div className="field">
+          <div className={`field${ai.hl("title")}`}>
             <label className="field-label" htmlFor={`${idp}-title`}>Title</label>
             <input
               id={`${idp}-title`}
               className="input"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => { setTitle(e.target.value); ai.touch("title"); }}
               placeholder={REPORT_LABEL[type]}
-              disabled={busy}
+              disabled={busy || ai.busy}
             />
           </div>
-          <div className="field">
+          <div className={`field${ai.hl("report_date")}`}>
             <label className="field-label" htmlFor={`${idp}-date`}>Date</label>
             <input
               id={`${idp}-date`}
               className="input"
               type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              disabled={busy}
+              onChange={(e) => { setDate(e.target.value); ai.touch("report_date"); }}
+              disabled={busy || ai.busy}
             />
           </div>
 
           {type === "blurb" && (
-            <div className="field full">
+            <div className={`field full${ai.hl("text")}`}>
               <label className="field-label" htmlFor={`${idp}-text`}>Note</label>
               <textarea
                 id={`${idp}-text`}
                 className="input"
                 value={String(content.text ?? "")}
-                onChange={(e) => set("text", e.target.value)}
+                onChange={(e) => { set("text", e.target.value); ai.touch("text"); }}
                 rows={6}
                 autoFocus={!existing}
                 placeholder="What happened, what to work on next…"
-                disabled={busy}
+                disabled={busy || ai.busy}
               />
             </div>
           )}
 
           {type === "baseline" &&
             BASELINE_FIELDS.map((f) => (
-              <div key={f.key} className="field full">
+              <div key={f.key} className={`field full${ai.hl(f.key)}`}>
                 <label className="field-label" htmlFor={`${idp}-${f.key}`}>{f.label}</label>
                 <textarea
                   id={`${idp}-${f.key}`}
                   className="input"
                   value={String(content[f.key] ?? "")}
-                  onChange={(e) => set(f.key, e.target.value)}
+                  onChange={(e) => { set(f.key, e.target.value); ai.touch(f.key); }}
                   rows={f.rows}
-                  disabled={busy}
+                  disabled={busy || ai.busy}
                 />
               </div>
             ))}
@@ -271,7 +318,7 @@ export function AddReportForm({
               {PROGRESS_SKILLS.map((s) => {
                 const area = (content[s.key] as Record<string, string>) ?? {};
                 return (
-                  <div key={s.key} className="field full inset" style={{ marginTop: 0 }}>
+                  <div key={s.key} className={`field full inset${ai.hl(s.key)}`} style={{ marginTop: 0 }}>
                     <span className="field-label">{s.label}</span>
                     <div className="row" style={{ alignItems: "stretch" }}>
                       <select
@@ -279,8 +326,8 @@ export function AddReportForm({
                         className="input"
                         style={{ width: 120, flexShrink: 0 }}
                         value={area.rating ?? ""}
-                        onChange={(e) => setSkill(s.key, "rating", e.target.value)}
-                        disabled={busy}
+                        onChange={(e) => { setSkill(s.key, "rating", e.target.value); ai.touch(`${s.key}.rating`); }}
+                        disabled={busy || ai.busy}
                       >
                         <option value="">Rating</option>
                         {[1, 2, 3, 4, 5].map((n) => (
@@ -293,24 +340,24 @@ export function AddReportForm({
                         aria-label={`${s.label} notes`}
                         className="input"
                         value={area.notes ?? ""}
-                        onChange={(e) => setSkill(s.key, "notes", e.target.value)}
+                        onChange={(e) => { setSkill(s.key, "notes", e.target.value); ai.touch(`${s.key}.notes`); }}
                         placeholder="Coach notes…"
-                        disabled={busy}
+                        disabled={busy || ai.busy}
                       />
                     </div>
                   </div>
                 );
               })}
               {PROGRESS_SUMMARY_FIELDS.map((f) => (
-                <div key={f.key} className="field full">
+                <div key={f.key} className={`field full${ai.hl(f.key)}`}>
                   <label className="field-label" htmlFor={`${idp}-${f.key}`}>{f.label}</label>
                   <textarea
                     id={`${idp}-${f.key}`}
                     className="input"
                     value={String(content[f.key] ?? "")}
-                    onChange={(e) => set(f.key, e.target.value)}
+                    onChange={(e) => { set(f.key, e.target.value); ai.touch(f.key); }}
                     rows={2}
-                    disabled={busy}
+                    disabled={busy || ai.busy}
                   />
                 </div>
               ))}
@@ -325,11 +372,12 @@ export function AddReportForm({
         )}
 
         <div className="form-actions">
-          <button type="submit" className="btn primary" disabled={busy || !hasContent}>
+          <button type="submit" className="btn primary" disabled={busy || ai.busy || !hasContent}>
             {busy ? "Saving…" : existing ? "Save changes" : `Save ${REPORT_LABEL[type]}`}
           </button>
         </div>
       </form>
+      </AiAssistPanel>
     </div>
   );
 }
