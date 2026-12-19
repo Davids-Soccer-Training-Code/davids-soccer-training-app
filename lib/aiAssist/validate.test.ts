@@ -28,11 +28,24 @@ test("checkAnswer rejects a non-object answer or missing reply", () => {
   assert.equal(checkAnswer({ form: "test" }, { reply: "x" }, {}).ok, false);
 });
 
-test("checkAnswer needs exactly `attempts` score values", () => {
+test("checkAnswer needs exactly `attempts` score entries, numbers or blanks", () => {
   const good = checkAnswer({ form: "score" }, { reply: "ok", fields: { date: "2026-12-15", values: [7, 8, 9], notes: "" } }, { attempts: 3 });
   assert.ok(good.ok);
   assert.deepEqual(good.fields, { date: "2026-12-15", values: [7, 8, 9], notes: "" });
+  const blanks = checkAnswer({ form: "score" }, { reply: "What was the third?", fields: { date: "2026-12-15", values: [7, 8, null], notes: " windy " } }, { attempts: 3 });
+  assert.ok(blanks.ok);
+  assert.deepEqual(blanks.fields, { date: "2026-12-15", values: [7, 8, null], notes: "windy" });
+  const allBlank = checkAnswer({ form: "score" }, { reply: "I can't make up scores.", fields: { date: "2026-12-15", values: [null, null, null], notes: "" } }, { attempts: 3 });
+  assert.ok(allBlank.ok);
+  assert.deepEqual(allBlank.fields.values, [null, null, null]);
   assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [7, 8], notes: "" } }, { attempts: 3 }).ok, false);
+  assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [7, null], notes: "" } }, { attempts: 3 }).ok, false);
+  assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [5, 6, 7, 8], notes: "" } }, { attempts: 3 }).ok, false);
+  assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [7, NaN, 9], notes: "" } }, { attempts: 3 }).ok, false);
+  assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [7, "8", 9], notes: "" } }, { attempts: 3 }).ok, false);
+  assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [7, "8", null], notes: "" } }, { attempts: 3 }).ok, false);
+  assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "soon", values: [7, null, null], notes: "" } }, { attempts: 3 }).ok, false);
+  assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [7, null, null], notes: "x".repeat(1001) } }, { attempts: 3 }).ok, false);
   assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "12/15/2026", values: [7, 8, 9], notes: "" } }, { attempts: 3 }).ok, false);
   assert.equal(checkAnswer({ form: "score" }, { reply: "", fields: { date: "2026-12-15", values: [7, 8, 9], notes: "" } }, {}).ok, false);
 });

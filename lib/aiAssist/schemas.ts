@@ -37,7 +37,8 @@ function fieldsSchema(t: AiTarget): Record<string, unknown> {
     });
   }
   if (t.form === "score") {
-    return obj({ date: str, values: { type: "array", items: { type: "number" } }, notes: str });
+    // null = a blank box: the model leaves it empty and asks for the missing score.
+    return obj({ date: str, values: { type: "array", items: { type: ["number", "null"] } }, notes: str });
   }
   const head = { title: str, report_date: str };
   if (t.reportType === "blurb") return obj({ ...head, text: str });

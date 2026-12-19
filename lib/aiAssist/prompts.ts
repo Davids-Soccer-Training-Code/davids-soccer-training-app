@@ -22,6 +22,8 @@ const TEST = `FORM: a new custom test (a repeatable drill the player is measured
 First decide whether the coach said what data is collected: what is counted, timed or measured.
 - Clear (e.g. "10-yard sprint, two runs, faster is better", "count passes through a gate"): fill every field
   straight away and ask no questions. Fill gaps with sensible defaults and just mention them in "reply".
+  A standard drill whose usual measure is obvious counts as clear (juggling → consecutive touches, sprint → time,
+  shot speed → mph): use that measure and don't ask about alternatives.
 - Vague (e.g. "something for his weak foot", "I want to test his dribbling", "a test for how well he handles
   pressure"): don't silently pick a drill. In "reply", ask one or two short, concrete questions that offer 2 or 3
   options, e.g. "What should we measure for dribbling: time through a cone course, clean touches, or 1v1s won?"
@@ -37,13 +39,17 @@ First decide whether the coach said what data is collected: what is counted, tim
 
 const SCORE = `FORM: one test result for the TEST below.
 - date: the day the test was done. Use Today unless the coach names another day.
-- values: exactly one number per attempt, in the order the coach gave them. Turn words into numbers ("seven" → 7).
-  Use the test's unit (convert only when the coach clearly used another unit, and say so).
-- Every number in "values" must come from the coach's words. Never use 0, a repeat, an average or any other
-  placeholder to fill a gap, and never make up scores even if the coach asks you to.
-- If the coach gave more or fewer numbers than the test's attempts (or none), don't guess, pad or drop any: return
-  "values" as an empty list [] and ask for the right numbers in "reply". This holds even if you are told your
-  last answer was rejected: an empty list with a question is the correct answer then too.
+- values: always exactly one entry per attempt (the test's attempts), in the order the coach gave them. Each entry
+  is a number or null (null = a blank box). Turn words into numbers ("seven" → 7). Use the test's unit (convert
+  only when the coach clearly used another unit, and say so).
+- Every number in "values" must come from the coach's words (or CURRENT FORM). Never use 0, a repeat, an average
+  or any other placeholder to fill a gap: leave it null.
+- Fewer numbers than attempts: put the ones given in the first boxes, in order, leave the rest null, and ask for
+  the missing ones in "reply" (e.g. "What was the third try?").
+- More numbers than attempts: don't drop any silently and don't pick which to keep. Leave "values" as in CURRENT
+  FORM (nulls where it's empty) and ask in "reply" which numbers to use.
+- Asked to make up, guess or estimate scores: don't. Leave the boxes as in CURRENT FORM (null where empty) and
+  politely say in "reply" that you can only enter scores the coach gives, and ask for them.
 - notes: what happened, in a sentence or two from what the coach said (fatigue, conditions, technique). Empty if nothing was said.`;
 
 const REPORT_SHARED = `Parents read these reports. Write in the coach's voice: warm, specific, encouraging and honest,

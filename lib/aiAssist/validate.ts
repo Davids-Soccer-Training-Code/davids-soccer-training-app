@@ -81,6 +81,22 @@ export function checkAnswer(t: AiTarget, raw: unknown, ctx: { attempts?: number 
 
   if (t.form === "score") {
     if (!ctx.attempts) return { ok: false, error: "the test's attempt count is unknown" };
+    // Blanks (null) are allowed so the model can fill what it was given and ask for
+    // the rest; the form's own Save still requires every box filled.
+    const values = f.values;
+    if (!Array.isArray(values) || values.length !== ctx.attempts) {
+      return { ok: false, error: `Enter all ${ctx.attempts} attempts: one entry each, null for a blank` };
+    }
+    if (values.some((v) => v !== null && !(typeof v === "number" && Number.isFinite(v)))) {
+      return { ok: false, error: "each value must be a number or null" };
+    }
+    if (values.includes(null)) {
+      if (typeof f.date !== "string" || !DATE.test(f.date)) return { ok: false, error: "date must be YYYY-MM-DD" };
+      if (typeof f.notes !== "string") return { ok: false, error: "notes must be a string" };
+      const notes = f.notes.trim();
+      if (notes.length > 1000) return { ok: false, error: "notes must be at most 1000 characters" };
+      return { ok: true, reply, fields: { date: f.date, values: [...values], notes } };
+    }
     const parsed = parseResultInput(f, ctx.attempts);
     if (!parsed.ok) return { ok: false, error: parsed.error };
     return { ok: true, reply, fields: { date: parsed.value.date, values: parsed.value.values, notes: parsed.value.notes ?? "" } };

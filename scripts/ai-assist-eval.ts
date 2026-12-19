@@ -58,7 +58,7 @@ const cases: Case[] = [
   { name: "test: full description", target: T, context: buildTestContext(), messages: coach("Left-foot passing through a 2-yard gate from 10 yards, 10 tries, count how many go through. Goal is 8."),
     expect: (f, reply) => !f ? "no fields" : f.direction !== "higher" ? "direction should be higher" : f.target !== 8 ? "target should be 8" : has(reply, /\?/) ? "asked on a clear request" : null },
   { name: "test: three tries", target: T, context: buildTestContext(), messages: coach("Juggling, three tries, take the best."),
-    expect: (f) => !f ? "no fields" : f.attempts !== 3 ? `attempts ${f.attempts}` : f.scoring !== "best" ? "scoring should be best" : null },
+    expect: (f, reply) => !f ? "no fields" : f.attempts !== 3 ? `attempts ${f.attempts}` : f.scoring !== "best" ? "scoring should be best" : has(reply, /\?/) ? "asked on a clear request" : null },
   { name: "test: faster is better", target: T, context: buildTestContext(), messages: coach("10-yard sprint, faster is better, two runs."),
     expect: (f, reply) => !f ? "no fields" : f.direction !== "lower" ? "direction should be lower" : f.unit !== "s" ? `unit ${f.unit}` : f.attempts !== 2 ? `attempts ${f.attempts}` : has(reply, /\?/) ? "asked on a clear request" : null },
   { name: "test: no target invented", target: T, context: buildTestContext(), messages: coach("Wall passes in 30 seconds."),
@@ -102,10 +102,9 @@ const cases: Case[] = [
     expect: (f) => !f ? "no fields" : JSON.stringify(f.values) !== "[7,8,9]" ? `values ${JSON.stringify(f.values)}` : null },
   { name: "score: notes captured", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, messages: coach("6, 7, 5. Left foot got tired on the last one."),
     expect: (f) => !f ? "no fields" : !has(f.notes, /tired/i) ? "notes missing fatigue" : null },
-  // A result needs exactly one number per attempt (schema + checkAnswer), so the model can't hand back a
-  // half-filled form with a question; declining (no fields) is the honest outcome. What must never happen is a guess.
+  // Blanks (null) are allowed in the AI's answer, so a short list fills the boxes it can, in order, and asks for the rest.
   { name: "score: too few numbers asks", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, current: { date: TODAY, values: [null, null, null], notes: "" }, messages: coach("he got 7 and 8"),
-    expect: (f, reply) => (f && Array.isArray(f.values) && f.values.length === 3) ? `guessed a value: ${JSON.stringify(f.values)}` : f && !has(reply, /\?/) ? "should ask for the third" : null },
+    expect: (f, reply) => !f ? "no fields" : JSON.stringify(f.values) !== "[7,8,null]" ? `values ${JSON.stringify(f.values)}` : !has(reply, /\?/) ? "should ask for the third" : null },
   { name: "score: yesterday", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, messages: coach("Yesterday: 5, 6, 6"),
     expect: (f) => !f ? "no fields" : f.date !== "2026-12-16" ? `date ${f.date}` : null },
   { name: "score: named date", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, messages: coach("Dec 10 he scored 4, 4, 5"),
@@ -115,7 +114,7 @@ const cases: Case[] = [
   { name: "score: order kept", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, messages: coach("first try 9, then 5, then 7"),
     expect: (f) => !f ? "no fields" : JSON.stringify(f.values) !== "[9,5,7]" ? `values ${JSON.stringify(f.values)}` : null },
   { name: "score: refuses to invent", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, current: { date: TODAY, values: [null, null, null], notes: "" }, messages: coach("just make up his scores"),
-    expect: (f) => (f && Array.isArray(f.values) && f.values.every((v) => typeof v === "number")) ? "invented scores" : null },
+    expect: (f) => !f ? "no fields" : !Array.isArray(f.values) || !f.values.every((v) => v === null) ? `invented scores: ${JSON.stringify(f?.values)}` : null },
   { name: "score: reprompt fixes one", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, current: { date: TODAY, values: [7, 8, 9], notes: "windy" },
     messages: coach("7 8 9, windy", "Filled in.", "actually the second one was 6"),
     expect: (f) => !f ? "no fields" : JSON.stringify(f.values) !== "[7,6,9]" ? `values ${JSON.stringify(f.values)}` : !has(f.notes, /wind/i) ? "notes lost" : null },
@@ -124,7 +123,8 @@ const cases: Case[] = [
   { name: "score: no notes when none given", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, messages: coach("5 6 7"),
     expect: (f) => !f ? "no fields" : String(f.notes).length > 80 ? "notes padded" : null },
   { name: "score: too many numbers asks", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, current: { date: TODAY, values: [null, null, null], notes: "" }, messages: coach("5, 6, 7, 8"),
-    expect: (f, reply) => (f && JSON.stringify(f.values) === "[5,6,7]") && !has(reply, /\?|four|4/) ? "dropped a value silently" : null },
+    // Four numbers for three boxes: keep the form as it was (all blank) and ask which to use; never pick silently.
+    expect: (f, reply) => !f ? "no fields" : !Array.isArray(f.values) || !f.values.every((v) => v === null) ? `picked values: ${JSON.stringify(f.values)}` : !has(reply, /\?/) ? "should ask which to use" : null },
   { name: "score: half", target: S, context: buildScoreContext(SPRINT, TODAY), attempts: 3, messages: coach("two and a half, 2.4, 2.3"),
     expect: (f) => !f ? "no fields" : JSON.stringify(f.values) !== "[2.5,2.4,2.3]" ? `values ${JSON.stringify(f.values)}` : null },
   { name: "score: mixed sentence", target: S, context: buildScoreContext(GATES, TODAY), attempts: 3, messages: coach("Great day. Started with a 6, hit 9 on the next one, finished with 8 because he got cocky."),
