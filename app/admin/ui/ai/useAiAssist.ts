@@ -60,12 +60,14 @@ export function useAiAssist(opts: {
   }, [busy]);
 
   const request = useCallback(async (history: AiChatMessage[]) => {
-    const { playerId, target, testId, getCurrent, apply } = optsRef.current;
+    const { playerId, target, testId, getCurrent } = optsRef.current;
     const controller = new AbortController();
     abortRef.current = controller;
     const timer = setTimeout(() => controller.abort("timeout"), CLIENT_TIMEOUT_MS);
     setBusy(true);
     let aiMessage: AiChatMessage;
+    let authExpired = false;
+    let superseded = false;
     try {
       const res = await fetch(`/api/admin/players/${playerId}/ai-assist`, {
         method: "POST",
@@ -79,11 +81,16 @@ export function useAiAssist(opts: {
           current: getCurrent(),
         }),
       });
+      if (res.status === 401 || res.status === 403) {
+        authExpired = true;
+        throw new Error(`Not authorized (${res.status})`);
+      }
       if (!res.ok) throw new Error((await res.text()) || `Request failed (${res.status})`);
       const data = (await res.json()) as { ok: boolean; reply: string; fields?: AiFields };
       if (data.ok && data.fields) {
-        const before = getCurrent();
-        apply(data.fields);
+        // Read the latest form state and setter: the coach may have edited during the await.
+        const before = optsRef.current.getCurrent();
+        optsRef.current.apply(data.fields);
         setChanged(new Set(changedPaths(before, data.fields)));
         aiMessage = { role: "ai", text: data.reply || "Done. Take a look.", snapshot: before };
       } else {
@@ -93,15 +100,22 @@ export function useAiAssist(opts: {
       if (controller.signal.aborted && controller.signal.reason !== "timeout") return; // unmounted or reset
       aiMessage = {
         role: "ai",
-        text: controller.signal.reason === "timeout" ? "That took too long, try again." : "Something went wrong on my end. Try again.",
+        text: authExpired
+          ? "Your sign-in expired. Refresh the page and sign in again."
+          : controller.signal.reason === "timeout" ? "That took too long, try again." : "Something went wrong on my end. Try again.",
         failed: true,
       };
       console.error("[aiAssist]", e);
     } finally {
       clearTimeout(timer);
-      if (abortRef.current === controller) abortRef.current = null;
-      setBusy(false);
+      superseded = abortRef.current !== controller;
+      if (!superseded) {
+        abortRef.current = null;
+        setBusy(false);
+      }
     }
+    // A reset during the request cleared the controller: drop this reply.
+    if (superseded) return;
     commit([...messagesRef.current, aiMessage]);
   }, [commit]);
 
@@ -122,6 +136,7 @@ export function useAiAssist(opts: {
   }, [request, commit]);
 
   const undo = useCallback((index: number) => {
+    if (abortRef.current) return;
     const m = messagesRef.current[index];
     if (!m?.snapshot || m.undone) return;
     optsRef.current.apply(m.snapshot);

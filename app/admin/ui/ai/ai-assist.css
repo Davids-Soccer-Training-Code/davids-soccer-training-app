@@ -3,6 +3,8 @@
 .dst .ai-layout.started { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
 .dst .ai-layout.started > .ai-form > form.inset,
 .dst .ai-layout.started > .ai-form > .inset { margin-top: 14px; }
+.dst .ai-layout.started > .ai-form { grid-column: 1; grid-row: 1; }
+.dst .ai-layout.started > .ai-chat { grid-column: 2; grid-row: 1; }
 .dst .ai-chat { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 10px;
   border: 1px solid #e4d8f6; border-radius: 14px; background: #fcfaff; padding: 12px; margin-top: 14px; }
 .dst .ai-chat-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--purple); }
@@ -30,6 +32,7 @@
   content: "AI"; margin-left: 6px; font-size: 10px; font-weight: 750; color: #fff; background: var(--purple); border-radius: 99px; padding: 1px 6px; }
 @media (max-width: 767px) {
   .dst .ai-layout.started { grid-template-columns: minmax(0, 1fr); }
+  .dst .ai-layout.started > .ai-chat { grid-column: 1; grid-row: 2; }
   .dst .ai-chat { position: static; max-height: none; }
 }
 html.dark .dst .ai-chat, html.dark .dst .ai-composer { background: #18131f; border-color: #3a2c52; }

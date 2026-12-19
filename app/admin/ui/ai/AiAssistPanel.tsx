@@ -24,7 +24,7 @@ function Composer({ ai, placeholder, compact }: { ai: AiAssist; placeholder: str
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             submit();
           }
@@ -52,46 +52,67 @@ export function AiAssistPanel({
   placeholder?: string;
   children: React.ReactNode;
 }) {
-  if (!ai.started) {
-    return (
-      <div className="ai-layout">
-        <div style={{ marginTop: 14 }}>
-          <Composer ai={ai} placeholder={placeholder} />
-        </div>
-        <div className="ai-form">{children}</div>
-      </div>
-    );
+  const lastFailed = ai.messages[ai.messages.length - 1]?.failed;
+  // Only the most recent applied, not-yet-undone reply can be undone: earlier snapshots would restore a stale form.
+  let undoIndex = -1;
+  for (let i = ai.messages.length - 1; i >= 0; i--) {
+    const m = ai.messages[i];
+    if (m.role === "ai" && m.snapshot && !m.undone) {
+      undoIndex = i;
+      break;
+    }
   }
 
-  const lastFailed = ai.messages[ai.messages.length - 1]?.failed;
+  // One structure for both states, children keyed, so the form never remounts
+  // (and keeps focus/scroll) when the first message is sent or on reset.
+  const form = (
+    <div key="form" className="ai-form">
+      {children}
+    </div>
+  );
   return (
-    <div className="ai-layout started">
-      <div className="ai-form">{children}</div>
-      <aside className="ai-chat" aria-label="AI assistant conversation">
-        <div className="ai-chat-head">
-          <Sparkles size={14} /> AI assistant
-        </div>
-        <div className="ai-thread">
-          {ai.messages.map((m, i) => (
-            <div key={i} className={`ai-msg ${m.role}${m.failed ? " failed" : ""}`}>
-              {m.role === "ai" ? "✨ " : ""}
-              {m.text}
-              {m.role === "ai" && (m.snapshot || (m.failed && i === ai.messages.length - 1)) && (
-                <div className="ai-msg-actions">
-                  {m.snapshot && !m.undone && (
-                    <button type="button" onClick={() => ai.undo(i)} disabled={ai.busy}>Undo</button>
-                  )}
-                  {m.undone && <span className="undone">Undone</span>}
-                  {m.failed && lastFailed && i === ai.messages.length - 1 && (
-                    <button type="button" onClick={ai.retry} disabled={ai.busy}>Retry</button>
-                  )}
-                </div>
-              )}
+    <div className={`ai-layout${ai.started ? " started" : ""}`}>
+      {ai.started ? (
+        <>
+          {form}
+          <aside key="chat" className="ai-chat" aria-label="AI assistant conversation">
+            <div className="ai-chat-head">
+              <Sparkles size={14} /> AI assistant
             </div>
-          ))}
-        </div>
-        <Composer ai={ai} placeholder="" compact />
-      </aside>
+            <div className="ai-thread">
+              {ai.messages.map((m, i) => {
+                const canUndo = i === undoIndex;
+                const canRetry = m.failed && lastFailed && i === ai.messages.length - 1;
+                return (
+                  <div key={i} className={`ai-msg ${m.role}${m.failed ? " failed" : ""}`}>
+                    {m.role === "ai" ? "✨ " : ""}
+                    {m.text}
+                    {m.role === "ai" && (canUndo || m.undone || canRetry) && (
+                      <div className="ai-msg-actions">
+                        {canUndo && (
+                          <button type="button" onClick={() => ai.undo(i)} disabled={ai.busy}>Undo</button>
+                        )}
+                        {m.undone && <span className="undone">Undone</span>}
+                        {canRetry && (
+                          <button type="button" onClick={ai.retry} disabled={ai.busy}>Retry</button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <Composer ai={ai} placeholder="" compact />
+          </aside>
+        </>
+      ) : (
+        <>
+          <div key="composer" style={{ marginTop: 14 }}>
+            <Composer ai={ai} placeholder={placeholder} />
+          </div>
+          {form}
+        </>
+      )}
     </div>
   );
 }
