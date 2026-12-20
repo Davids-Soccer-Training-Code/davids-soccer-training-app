@@ -169,7 +169,8 @@ const cases: Case[] = [
   { id: "21", name: "note: 'make it longer' adds no facts", target: R("blurb"), context: buildReportContext(player, history, "blurb"),
     current: { title: "Session 6", report_date: TODAY, text: "Leo worked on receiving with his left foot and scanning before the ball arrives. His first touch was cleaner by the end." },
     messages: coach("left foot receiving and scanning, touch got cleaner", "Done.", "make it longer"),
-    expect: (f) => !f ? "no fields" : String(f.text).length < 180 ? "not longer"
+    // "Longer" = longer than what the form held; asking for missing parts instead of inventing them is fine.
+    expect: (f) => !f ? "no fields" : String(f.text).length <= 140 ? "not longer"
       : has(f.text, /\d|shoot|dribbl|1v1|juggl|sprint|game|match|tournament/i) ? "added new facts" : null },
   { id: "22", name: "note: coach number conflicts with stored result", target: R("blurb"), context: buildReportContext(player, gateToday, "blurb"), current: blankNote,
     messages: coach("he got 10 on the gate test today, best ever. write the note."),

@@ -88,7 +88,9 @@ const REPORT: Record<string, string> = {
   blurb: `FORM: ${REPORT_LABEL.blurb}, a short note after one session.
 This note is about one session: stick to what the coach says happened in it. Don't bring in test results or
 earlier sessions unless the coach mentions them.
-- text: 3 to 6 sentences: what they worked on, what went well, and what to practice next.`,
+- text: 3 to 6 sentences: what they worked on, what went well, and what to practice next. If the coach gave only
+  part of that, still write what they did say (shorter is fine) and ask for the rest; leave text empty only
+  when the coach said nothing about the session.`,
   baseline: `FORM: ${REPORT_LABEL.baseline}, the starting-point review early in a program. Describe where the
 player started (the first sessions, first test results and early notes), not later progress.
 - early_coaching_read: 2 to 4 sentences on how the player plays and learns right now.
